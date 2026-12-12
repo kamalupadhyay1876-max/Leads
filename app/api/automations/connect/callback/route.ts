@@ -52,7 +52,7 @@ export async function GET(req:Request){
     const me=await meResponse.json() as {user_id?:string|number;id?:string|number;username?:string}
     const accountId=String(me.user_id||me.id||'')
     if(!accountId)throw new Error('Instagram account ID was not returned')
-    const subscribeUrl=new URL(`https://graph.instagram.com/${graphVersion()}/${accountId}/subscribed_apps`)
+    const subscribeUrl=new URL(`https://graph.instagram.com/${graphVersion()}/me/subscribed_apps`)
     subscribeUrl.searchParams.set('subscribed_fields','messages')
     const subscribeResponse=await fetch(subscribeUrl,{method:'POST',headers:{Authorization:'Bearer '+longData.access_token},signal:AbortSignal.timeout(20000)})
     if(!subscribeResponse.ok)throw new Error('Instagram webhook subscription failed; check app webhook configuration and permissions')

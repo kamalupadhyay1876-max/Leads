@@ -13,6 +13,11 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The workspace lives in app/workspace but is served at /app. A folder literally named "app" inside
+  // the app dir collides with the /app project root on Railway and its layout wraps every page.
+  async rewrites() {
+    return [{ source: '/app', destination: '/workspace' }, { source: '/app/:path*', destination: '/workspace/:path*' }]
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

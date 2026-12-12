@@ -54,6 +54,12 @@ export default function AutomationsPage(){
     if(r.ok)setKnowledge(d.items||[])
   }
   useEffect(()=>{load()},[])
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search)
+    if(params.get('connected')==='instagram'){setNotice('Instagram connected. Send a test DM to verify webhook delivery before activation.');void load()}
+    const error=params.get('connect_error')
+    if(error)setNotice('Channel connection failed ('+error.replaceAll('_',' ')+'). Check Meta app settings and retry.')
+  },[])
   useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id)}else setKnowledge([])},[selected])
   async function connectChannel(channel:string){
     if(!active)return

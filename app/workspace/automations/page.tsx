@@ -67,7 +67,8 @@ export default function AutomationsPage(){
     const error=params.get('connect_error')
     if(error)setNotice('Channel connection failed ('+error.replaceAll('_',' ')+'). Check Meta app settings and retry.')
   },[])
-  useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id);setSelectedConversation('');setMessages([]);loadInbox(active.id)}else{setKnowledge([]);setConversations([])}},[selected])\n  useEffect(()=>{if(selectedConversation)loadMessages(selectedConversation);else setMessages([])},[selectedConversation])
+  useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id);setSelectedConversation('');setMessages([]);loadInbox(active.id)}else{setKnowledge([]);setConversations([])}},[selected])
+  useEffect(()=>{if(selectedConversation)loadMessages(selectedConversation);else setMessages([])},[selectedConversation])
   async function connectChannel(channel:string){
     if(!active)return
     setConnecting(channel);setNotice('')
@@ -102,7 +103,32 @@ export default function AutomationsPage(){
     }catch(error){setNotice(error instanceof Error?error.message:'Channel connection failed.')}
     finally{setConnecting('')}
   }
-  async function loadInbox(botId:string){\n    const r=await fetch('/api/automations/conversations?botId='+encodeURIComponent(botId),{cache:'no-store'})\n    const d=await r.json().catch(()=>({}))\n    if(r.ok){setConversations(d.conversations||[]);if(!selectedConversation&&d.conversations?.length)setSelectedConversation(d.conversations[0].id)}\n  }\n  async function loadMessages(conversationId:string){\n    const r=await fetch('/api/automations/conversations?conversationId='+encodeURIComponent(conversationId),{cache:'no-store'})\n    const d=await r.json().catch(()=>({}))\n    if(r.ok)setMessages(d.messages||[])\n  }\n  async function changeConversation(status:string){\n    if(!selectedConversation)return\n    const r=await fetch('/api/automations/conversations',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,status})})\n    const d=await r.json().catch(()=>({}))\n    if(!r.ok){setNotice(d?.error?.message||'Could not update conversation.');return}\n    if(active)await loadInbox(active.id)\n  }\n  async function sendHumanReply(e:FormEvent){\n    e.preventDefault();if(!selectedConversation||!replyText.trim())return\n    setSending(true)\n    const r=await fetch('/api/automations/conversations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,text:replyText})})\n    const d=await r.json().catch(()=>({}));setSending(false)\n    if(!r.ok){setNotice(d?.error?.message||'Could not send message.');return}\n    setReplyText('');await loadMessages(selectedConversation);if(active)await loadInbox(active.id)\n  }\n  async function refreshChannel(channel:string){
+  async function loadInbox(botId:string){
+    const r=await fetch('/api/automations/conversations?botId='+encodeURIComponent(botId),{cache:'no-store'})
+    const d=await r.json().catch(()=>({}))
+    if(r.ok){setConversations(d.conversations||[]);if(!selectedConversation&&d.conversations?.length)setSelectedConversation(d.conversations[0].id)}
+  }
+  async function loadMessages(conversationId:string){
+    const r=await fetch('/api/automations/conversations?conversationId='+encodeURIComponent(conversationId),{cache:'no-store'})
+    const d=await r.json().catch(()=>({}))
+    if(r.ok)setMessages(d.messages||[])
+  }
+  async function changeConversation(status:string){
+    if(!selectedConversation)return
+    const r=await fetch('/api/automations/conversations',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,status})})
+    const d=await r.json().catch(()=>({}))
+    if(!r.ok){setNotice(d?.error?.message||'Could not update conversation.');return}
+    if(active)await loadInbox(active.id)
+  }
+  async function sendHumanReply(e:FormEvent){
+    e.preventDefault();if(!selectedConversation||!replyText.trim())return
+    setSending(true)
+    const r=await fetch('/api/automations/conversations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,text:replyText})})
+    const d=await r.json().catch(()=>({}));setSending(false)
+    if(!r.ok){setNotice(d?.error?.message||'Could not send message.');return}
+    setReplyText('');await loadMessages(selectedConversation);if(active)await loadInbox(active.id)
+  }
+  async function refreshChannel(channel:string){
     if(!active)return
     setConnecting('refresh-'+channel)
     const r=await fetch('/api/automations/connect/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({botId:active.id,channel})})

@@ -56,7 +56,7 @@ export async function deleteAppSecret(key: AppSecretKey) {
 
 export async function listAppSecrets() {
   await ensureTable()
-  return one('select 1') && q<{ key: string; secret_hint: string; updated_at: string }>(
+  return q<{ key: string; secret_hint: string; updated_at: string }>(
     'select key, secret_hint, updated_at from app_secrets order by key',
   )
 }

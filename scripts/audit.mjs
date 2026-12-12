@@ -95,10 +95,25 @@ if (health.status === 0) {
 
 ok('health endpoint answers', health.status === 200, health.body.slice(0, 80))
 
-for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/automations', '/api/automations/knowledge?botId=00000000-0000-0000-0000-000000000000', '/api/leads/00000000-0000-0000-0000-000000000000']) {
+for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/automations', '/api/automations/knowledge?botId=00000000-0000-0000-0000-000000000000', '/api/automations/conversations', '/api/leads/00000000-0000-0000-0000-000000000000']) {
   const response = await call(path)
   ok(`${path} refuses an anonymous read`, response.status === 401, String(response.status))
 }
+
+const metaConnectGuard = await call('/api/automations/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+ok('Meta channel connection requires a workspace session', metaConnectGuard.status === 401, String(metaConnectGuard.status))
+
+const metaCompleteGuard = await call('/api/automations/connect/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+ok('Meta OAuth completion requires a workspace session', metaCompleteGuard.status === 401, String(metaCompleteGuard.status))
+
+const metaRefreshGuard = await call('/api/automations/connect/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+ok('Meta token refresh requires a workspace session', metaRefreshGuard.status === 401, String(metaRefreshGuard.status))
+
+const workerGuard = await call('/api/internal/automation-worker', { method: 'POST' })
+ok('automation retry worker requires its private bearer token', workerGuard.status === 401, String(workerGuard.status))
+
+const webhookGuard = await call('/api/webhooks/meta', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': 'sha256=invalid' }, body: '{}' })
+ok('Meta webhook rejects an invalid signature', webhookGuard.status === 401, String(webhookGuard.status))
 
 const exportGuard = await call('/api/leads/export')
 ok('the CSV export is not public', exportGuard.status === 401 && !exportGuard.body.includes('name,phone'), String(exportGuard.status))

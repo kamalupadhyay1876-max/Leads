@@ -171,3 +171,19 @@ alter table api_keys enable row level security;
 alter table audit_log enable row level security;
 alter table invites enable row level security;
 alter table password_resets enable row level security;
+
+-- Foreign-key indexes for join/delete performance.
+create index if not exists api_keys_created_by_idx on api_keys (created_by);
+create index if not exists invites_invited_by_idx on invites (invited_by);
+create index if not exists leads_assigned_to_fk_idx on leads (assigned_to);
+create index if not exists leads_connector_fk_idx on leads (connector_id);
+create index if not exists memberships_user_fk_idx on memberships (user_id);
+create index if not exists oauth_connections_workspace_fk_idx on oauth_connections (workspace_id);
+
+-- The app uses its own server-side Postgres session model, not Supabase Auth/Data API.
+-- Browser API roles must not have direct access to customer or authentication tables.
+revoke all privileges on all tables in schema public from anon, authenticated;
+revoke all privileges on all sequences in schema public from anon, authenticated;
+revoke usage on schema public from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;

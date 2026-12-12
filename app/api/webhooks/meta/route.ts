@@ -96,6 +96,9 @@ export async function POST(req: Request) {
       [item.channel, item.providerAccountId],
     )
     if (!link) continue
+    await q(`update automation_channel_links set webhook_verified_at=coalesce(webhook_verified_at,now()),updated_at=now()
+      where channel=$1 and provider_account_id=$2 and workspace_id=$3 and status='connected'`,
+      [item.channel,item.providerAccountId,link.workspace_id])
     const inserted = await one<{ id: string }>(
       `insert into automation_events(workspace_id,bot_id,channel,event_type,external_event_id,payload,processing_status)
        values($1,$2,$3,$4,$5,$6::jsonb,'received')

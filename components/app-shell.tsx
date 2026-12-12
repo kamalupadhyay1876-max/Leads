@@ -9,6 +9,7 @@ const nav = [
   { href: '/workspace/pipeline', label: 'Pipeline' },
   { href: '/workspace/reports', label: 'Reports' },
   { href: '/workspace/connectors', label: 'Connectors' },
+  { href: '/workspace/automations', label: 'AI Automations' },
   { href: '/workspace/settings', label: 'Settings' },
   { href: '/workspace/team', label: 'Team' },
   { href: '/billing', label: 'Billing' },

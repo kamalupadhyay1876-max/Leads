@@ -11,6 +11,7 @@ Configure these variables in Railway (or the production server's secret manager)
 | `META_APP_ID` | Meta app ID used by WhatsApp Embedded Signup |
 | `META_APP_SECRET` | Meta app secret; signs webhook payloads and validates tokens |
 | `META_WHATSAPP_CONFIG_ID` | Facebook Login for Business WhatsApp Embedded Signup configuration ID (v4-compatible) |
+| `META_WHATSAPP_SOLUTION_ID` | Optional Meta partner solution ID, if Meta issued one for the Tech Provider flow |
 | `META_WHATSAPP_REDIRECT_URI` | Exact redirect URI configured in Meta for the WhatsApp code exchange; if Meta's current SDK flow does not use a redirect URI, set the value agreed for that app configuration |
 | `META_IG_APP_ID` | Instagram Login app ID (may equal META_APP_ID only if Meta shows the same ID) |
 | `META_IG_APP_SECRET` | Instagram Login app secret |

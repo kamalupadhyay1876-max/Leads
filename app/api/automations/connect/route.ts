@@ -1,5 +1,5 @@
 import { getSession } from '@/lib/auth'
-import { hashToken,newToken } from '@/lib/crypto'
+import { hashToken,newToken,open } from '@/lib/crypto'
 import { one,q } from '@/lib/db'
 import { fail,guard,json,parseBody } from '@/lib/http'
 import { z } from 'zod'
@@ -46,4 +46,31 @@ export async function POST(req:Request){
     state,
   })
   return json({channel,authorizationUrl:'https://www.instagram.com/oauth/authorize?'+params.toString(),redirectUri})
+}
+
+export async function DELETE(req:Request){
+  const blocked=guard(req);if(blocked)return blocked
+  const session=await getSession().catch(()=>null)
+  if(!session)return fail(401,'unauthorised','Sign in first.')
+  if(!['owner','admin'].includes(session.role))return fail(403,'forbidden','Workspace admin required.')
+  const url=new URL(req.url),botId=url.searchParams.get('botId')||'',channel=url.searchParams.get('channel')||''
+  if(!/^[0-9a-f-]{36}$/i.test(botId)||!['whatsapp','instagram'].includes(channel))return fail(422,'invalid_channel','Choose a valid assistant and channel.')
+  const link=await one<{id:string;workspace_id:string;bot_id:string;channel:'whatsapp'|'instagram';provider_account_id:string|null;provider_business_id:string|null;access_token_sealed:string|null}>(
+    'select id,workspace_id,bot_id,channel,provider_account_id,provider_business_id,access_token_sealed from automation_channel_links where bot_id=$1 and workspace_id=$2 and channel=$3',[botId,session.workspaceId,channel],
+  )
+  if(!link)return fail(404,'channel_not_found','Channel connection not found.')
+  if(link.access_token_sealed&&link.provider_account_id){
+    try{
+      const token=open(link.access_token_sealed,`automation-channel|${link.workspace_id}|${link.bot_id}|${link.channel}`)
+      const version=process.env.META_GRAPH_VERSION||'v27.0'
+      const target=link.channel==='whatsapp'?link.provider_business_id:link.provider_account_id
+      if(target){
+        const endpoint=new URL(`https://${link.channel==='whatsapp'?'graph.facebook.com':'graph.instagram.com'}/${version}/${target}/subscribed_apps`)
+        endpoint.searchParams.set('access_token',token)
+        await fetch(endpoint,{method:'DELETE',signal:AbortSignal.timeout(12000)})
+      }
+    }catch{/* Local revocation still prevents LEads from using the grant. */}
+  }
+  await q(`update automation_channel_links set status='not_connected',provider_account_id=null,provider_business_id=null,access_token_sealed=null,token_expires_at=null,granted_scopes='{}'::text[],webhook_verified_at=null,last_error=null,display_name=null,connected_at=null,updated_at=now() where id=$1 and workspace_id=$2`,[link.id,session.workspaceId])
+  return json({ok:true})
 }

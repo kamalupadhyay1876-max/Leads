@@ -9,7 +9,7 @@ export async function GET(req:Request) {
   const session=await getSession().catch(()=>null)
   if(!session)return fail(401,'unauthorised','Sign in first.')
   const botId=new URL(req.url).searchParams.get('botId')??''
-  if(!/^[0-9a-f-]{36}$/i.test(botId))return fail(422,'invalid_bot','A valid automation is required.')
+  if(!z.string().uuid().safeParse(botId).success)return fail(422,'invalid_bot','A valid automation is required.')
   const bot=await one('select id from automation_bots where id=$1 and workspace_id=$2',[botId,session.workspaceId])
   if(!bot)return fail(404,'bot_not_found','Automation not found in this workspace.')
   const items=await q('select id,question,answer,created_at from automation_knowledge where workspace_id=$1 and bot_id=$2 order by created_at desc',[session.workspaceId,botId])
@@ -34,7 +34,7 @@ export async function DELETE(req:Request) {
   if(!session)return fail(401,'unauthorised','Sign in first.')
   if(!['owner','admin'].includes(session.role))return fail(403,'forbidden','Workspace owner or admin required.')
   const url=new URL(req.url),botId=url.searchParams.get('botId')??'',itemId=url.searchParams.get('id')??''
-  if(!/^[0-9a-f-]{36}$/i.test(botId)||!/^[0-9a-f-]{36}$/i.test(itemId))return fail(422,'invalid_item','Bot and knowledge entry are required.')
+  if(!z.string().uuid().safeParse(botId).success||!z.string().uuid().safeParse(itemId).success)return fail(422,'invalid_item','Bot and knowledge entry are required.')
   const removed=await one('delete from automation_knowledge where id=$1 and bot_id=$2 and workspace_id=$3 returning id',[itemId,botId,session.workspaceId])
   if(!removed)return fail(404,'item_not_found','Knowledge entry not found.')
   return json({ok:true})

@@ -259,3 +259,72 @@ revoke all privileges on pending_business_signups,workspace_integration_secrets,
 
 alter table workspace_integration_secrets add column if not exists connector_id uuid references connectors(id) on delete cascade;
 create index if not exists workspace_integration_secrets_connector_idx on workspace_integration_secrets(workspace_id,connector_id) where revoked_at is null;
+
+
+-- Hosted AI automation configuration foundation. Every record is workspace-scoped.
+create unique index if not exists payment_requests_one_pending_per_workspace on payment_requests(workspace_id) where status='pending';
+
+create table if not exists automation_bots (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 80),
+  template_code text not null,
+  channels text[] not null default array['whatsapp','instagram']::text[],
+  business_profile jsonb not null default '{}'::jsonb,
+  instructions text not null default '',
+  status text not null default 'draft' check (status in ('draft','testing','active','paused')),
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(id,workspace_id)
+);
+create index if not exists automation_bots_workspace_idx on automation_bots(workspace_id,created_at desc);
+
+create table if not exists automation_knowledge (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  bot_id uuid not null,
+  question text not null check (char_length(question) between 2 and 500),
+  answer text not null check (char_length(answer) between 2 and 4000),
+  created_at timestamptz not null default now(),
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
+);
+create index if not exists automation_knowledge_bot_idx on automation_knowledge(workspace_id,bot_id,created_at desc);
+
+create table if not exists automation_channel_links (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  bot_id uuid not null,
+  channel text not null check (channel in ('whatsapp','instagram')),
+  connector_id uuid references connectors(id) on delete set null,
+  status text not null default 'not_connected' check (status in ('not_connected','pending','connected','needs_reauth','disconnected')),
+  provider_account_id text,
+  display_name text,
+  connected_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(bot_id,channel),
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
+);
+create index if not exists automation_channel_links_workspace_idx on automation_channel_links(workspace_id,channel,status);
+
+create table if not exists automation_events (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  bot_id uuid references automation_bots(id) on delete set null,
+  channel text not null check (channel in ('whatsapp','instagram')),
+  event_type text not null,
+  external_event_id text,
+  payload jsonb not null default '{}'::jsonb,
+  processing_status text not null default 'received' check (processing_status in ('received','queued','processed','failed','ignored')),
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+create unique index if not exists automation_events_dedupe_idx on automation_events(workspace_id,channel,external_event_id) where external_event_id is not null;
+create index if not exists automation_events_queue_idx on automation_events(processing_status,created_at) where processing_status in ('received','queued');
+
+alter table automation_bots enable row level security;
+alter table automation_knowledge enable row level security;
+alter table automation_channel_links enable row level security;
+alter table automation_events enable row level security;
+revoke all privileges on automation_bots,automation_knowledge,automation_channel_links,automation_events from anon,authenticated;

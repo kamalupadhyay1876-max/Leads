@@ -11,15 +11,16 @@ const memory = new Map<string, { count: number; reset: number }>()
 
 import { getAppSecret } from '@/lib/app-secrets'
 
-async function redisConfig() {
+async function redisConfig(): Promise<{ url: string; token: string } | { invalid: true } | null> {
   const url = await getAppSecret('REDIS_URL') ?? process.env.REDIS_URL ?? ''
+  if (!url) return null
   const token = await getAppSecret('REDIS_TOKEN') ?? process.env.REDIS_TOKEN ?? ''
-  if (!url || !token) return null
+  if (!token) return { invalid: true }
   try {
     const parsed = new URL(url)
-    if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.upstash.io')) return null
+    if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.upstash.io')) return { invalid: true }
     return { url: url.replace(/\\/$/, ''), token }
-  } catch { return null }
+  } catch { return { invalid: true } }
 }
 
 export const limiterMode = () => (process.env.REDIS_URL ? 'redis' : 'memory')
@@ -43,6 +44,7 @@ export async function limit(key: string, max: number, windowMs: number): Promise
   const bucket = `rl:${key}`
 
   const config = await redisConfig()
+  if (config && 'invalid' in config) return { ok: false, remaining: 0, retryAfter: seconds }
   const count = config ? await redis(['incr', bucket], config) : null
   if (config && count === null) return { ok: false, remaining: 0, retryAfter: seconds }
   if (count !== null && config) {

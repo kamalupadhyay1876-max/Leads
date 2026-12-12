@@ -69,7 +69,7 @@ export async function POST(req: Request) {
       `select u.id, u.password_hash, u.disabled_at
          from users u
          join memberships m on m.user_id = u.id
-        where lower(u.email) = $1 and m.role = 'owner'
+        where lower(u.email) = $1
         order by m.created_at asc limit 1`,
       [body.email],
     )

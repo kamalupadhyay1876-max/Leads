@@ -40,9 +40,9 @@ export async function getSession(): Promise<Session | null> {
     `select s.id as session_id,u.id as user_id,u.email,u.name,w.id as workspace_id,w.name as workspace_name,
             m.role,u.disabled_at,w.status as workspace_status
        from sessions s join users u on u.id=s.user_id
-       join memberships m on m.user_id=u.id join workspaces w on w.id=m.workspace_id
+       join memberships m on m.user_id=u.id and m.workspace_id=coalesce(s.active_workspace_id,(select mx.workspace_id from memberships mx where mx.user_id=u.id order by mx.created_at asc limit 1)) join workspaces w on w.id=m.workspace_id
       where s.token_hash=$1 and s.expires_at>now() and s.absolute_expires_at>now()
-      order by m.created_at asc limit 1`,
+      limit 1`,
     [hashToken(token)],
   )
   if (!row || row.disabled_at || row.workspace_status !== 'active') return null

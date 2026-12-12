@@ -53,7 +53,7 @@ A bot is **Live** only after both the selected channel's activation checks and a
 - The billing page now displays a plan-specific UPI QR/deep link when the platform UPI ID is configured. QuickChart generates the QR image; the encoded content contains only merchant UPI details and the selected amount.
 - Payment submissions are serialized per workspace to prevent concurrent duplicate pending requests, and the API validates optional JSON fields before indexing the plan catalogue.
 - Sessions now fall back to another active membership if the selected workspace is suspended, so a suspended workspace does not unnecessarily lock a multi-workspace user out.
-- WhatsApp/Instagram official onboarding, provider-bound channel grants, webhook event routing, durable message queue, AI reply runtime, template editor, and human handoff are **not yet implemented**. Do not market or expose these as live capabilities until their tests pass.
+- WhatsApp/Instagram official onboarding, provider-bound channel grants, webhook event routing, durable message queue, AI reply runtime, full versioned template/flow editor, and human handoff are **not yet implemented**. A starter template picker and draft business/FAQ editor are implemented below. Do not market or expose these as live capabilities until their tests pass.
 
 ## Required launch tests
 

@@ -1,13 +1,15 @@
 /**
  * Rate limiting that works on more than one instance.
  *
- * With REDIS_URL set it uses a Redis INCR + EXPIRE via the REST API (Upstash compatible), which is
- * the correct answer when you run more than one process. Without it, an in-process counter is used
- * and /api/health says so — a limit that only exists inside one lambda is not a limit.
+ * With REDIS_URL + REDIS_TOKEN set it uses Upstash Redis. Redis errors fail closed:
+ * silently falling back to per-process memory would weaken an advertised global limit.
+ * The memory fallback is bounded and periodically sweeps expired entries.
  */
 type Result = { ok: boolean; remaining: number; retryAfter?: number }
 
 const memory = new Map<string, { count: number; reset: number }>()
+let memoryOperations = 0
+const MEMORY_MAX_KEYS = 20_000
 
 import { getAppSecret } from '@/lib/app-secrets'
 
@@ -23,7 +25,7 @@ async function redisConfig(): Promise<{ url: string; token: string } | { invalid
   } catch { return { invalid: true } }
 }
 
-export const limiterMode = () => (process.env.REDIS_URL ? 'redis' : 'memory')
+export const limiterMode = () => (process.env.REDIS_URL ? 'redis' : 'memory (per process)')
 
 async function redis(command: string[], config: { url: string; token: string }): Promise<number | null> {
   try {
@@ -39,27 +41,68 @@ async function redis(command: string[], config: { url: string; token: string }):
   }
 }
 
+function memoryLimit(key: string, max: number, windowMs: number): Result {
+  const now = Date.now()
+  memoryOperations += 1
+
+  // Keep attacker-controlled, high-cardinality keys from growing this map forever.
+  if (memoryOperations % 128 === 0 || memory.size >= MEMORY_MAX_KEYS) {
+    for (const [entryKey, entry] of memory) {
+      if (entry.reset <= now) memory.delete(entryKey)
+    }
+  }
+
+  const current = memory.get(key)
+  if (!current || current.reset <= now) {
+    if (memory.size >= MEMORY_MAX_KEYS) {
+      return { ok: false, remaining: 0, retryAfter: 30 }
+    }
+    memory.set(key, { count: 1, reset: now + windowMs })
+    return { ok: true, remaining: Math.max(0, max - 1) }
+  }
+  if (current.count >= max) {
+    return { ok: false, remaining: 0, retryAfter: Math.max(1, Math.ceil((current.reset - now) / 1000)) }
+  }
+  current.count += 1
+  return { ok: true, remaining: Math.max(0, max - current.count) }
+}
+
 export async function limit(key: string, max: number, windowMs: number): Promise<Result> {
-  const seconds = Math.ceil(windowMs / 1000)
+  const seconds = Math.max(1, Math.ceil(windowMs / 1000))
   const bucket = `rl:${key}`
 
   const config = await redisConfig()
   if (config && 'invalid' in config) return { ok: false, remaining: 0, retryAfter: seconds }
-  const count = config ? await redis(['incr', bucket], config) : null
-  if (config && count === null) return { ok: false, remaining: 0, retryAfter: seconds }
-  if (count !== null && config) {
-    if (count === 1) await redis(['expire', bucket, String(seconds)], config)
+
+  if (config) {
+    const count = await redis(['incr', bucket], config)
+    if (count === null) return { ok: false, remaining: 0, retryAfter: seconds }
+
+    if (count === 1) {
+      const expirySet = await redis(['expire', bucket, String(seconds)], config)
+      if (expirySet !== 1) {
+        // Never leave a counter without a TTL: it could permanently lock out the client.
+        await redis(['del', bucket], config)
+        return { ok: false, remaining: 0, retryAfter: seconds }
+      }
+    }
+
     const ttl = await redis(['ttl', bucket], config)
-    return { ok: count <= max, remaining: Math.max(0, max - count), retryAfter: ttl && ttl > 0 ? ttl : seconds }
+    if (ttl === null || ttl === -1) {
+      // Missing TTL is unsafe. Delete best-effort and fail closed for this request.
+      await redis(['del', bucket], config)
+      return { ok: false, remaining: 0, retryAfter: seconds }
+    }
+    if (ttl === -2) {
+      // The bucket expired between INCR and TTL; the next request starts a fresh window.
+      return { ok: true, remaining: Math.max(0, max - 1) }
+    }
+    return {
+      ok: count <= max,
+      remaining: Math.max(0, max - count),
+      retryAfter: Math.max(1, ttl),
+    }
   }
 
-  const now = Date.now()
-  const current = memory.get(key)
-  if (!current || current.reset < now) {
-    memory.set(key, { count: 1, reset: now + windowMs })
-    return { ok: true, remaining: max - 1 }
-  }
-  if (current.count >= max) return { ok: false, remaining: 0, retryAfter: Math.ceil((current.reset - now) / 1000) }
-  current.count += 1
-  return { ok: true, remaining: max - current.count }
+  return memoryLimit(key, max, windowMs)
 }

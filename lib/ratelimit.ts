@@ -19,7 +19,7 @@ async function redisConfig(): Promise<{ url: string; token: string } | { invalid
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.upstash.io')) return { invalid: true }
-    return { url: url.replace(/\\/$/, ''), token }
+    return { url: url.replace(/\/$/, ''), token }
   } catch { return { invalid: true } }
 }
 

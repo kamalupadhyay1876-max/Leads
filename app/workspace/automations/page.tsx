@@ -46,6 +46,9 @@ export default function AutomationsPage(){
   const [messages,setMessages]=useState<Message[]>([])
   const [replyText,setReplyText]=useState('')
   const [sending,setSending]=useState(false)
+  const [previewMessage,setPreviewMessage]=useState('')
+  const [previewResult,setPreviewResult]=useState('')
+  const [previewBusy,setPreviewBusy]=useState(false)
 
   const active=useMemo(()=>bots.find(b=>b.id===selected)??null,[bots,selected])
   async function load(){
@@ -144,6 +147,14 @@ export default function AutomationsPage(){
     setNotice(r.ok?'Channel disconnected and local token revoked.':d?.error?.message||'Could not disconnect channel.')
     await load()
   }
+  async function previewReply(e:FormEvent){
+    e.preventDefault();if(!active||!previewMessage.trim())return
+    setPreviewBusy(true);setPreviewResult('')
+    const r=await fetch('/api/automations/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({botId:active.id,message:previewMessage})})
+    const d=await r.json().catch(()=>({}));setPreviewBusy(false)
+    if(!r.ok){setNotice(d?.error?.message||'Preview failed.');return}
+    setPreviewResult(d.preview+(d.needsHuman?'\n\n[Human handoff required]':''))
+  }
   async function createBot(e:FormEvent){
     e.preventDefault();setBusy(true);setNotice('')
     const r=await fetch('/api/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,templateCode,channels})})
@@ -196,6 +207,12 @@ export default function AutomationsPage(){
         </div><label className="mt-4 grid gap-1 text-sm">Assistant rules and tone<textarea rows={5} maxLength={6000} value={instructions} onChange={e=>setInstructions(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-3"/></label><button disabled={busy} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-50">{busy?'Saving…':'Save business profile'}</button></form>
         <section className="rounded-2xl border border-line p-5"><h3 className="font-semibold">Business knowledge / FAQs</h3><p className="mt-1 text-sm text-ink2">Only enter information the business has verified. Starter entries from the template are placeholders until you replace their answers.</p><form onSubmit={addKnowledge} className="mt-4 grid gap-3"><label className="grid gap-1 text-sm">Customer question<input required maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><label className="grid gap-1 text-sm">Approved answer<textarea required maxLength={4000} rows={3} value={answer} onChange={e=>setAnswer(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><button disabled={busy} className="w-fit rounded-xl border border-line px-4 py-2.5 text-sm disabled:opacity-50">Add knowledge entry</button></form>
           <div className="mt-5 divide-y divide-line">{knowledge.map(item=><div key={item.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium">{item.question}</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink2">{item.answer}</p></div><button onClick={()=>removeKnowledge(item)} className="shrink-0 text-xs text-danger">Remove</button></div>)}</div>
+        </section>
+        <section className="rounded-2xl border border-line p-5">
+          <h3 className="font-semibold">Test a reply (preview only)</h3>
+          <p className="mt-1 text-sm text-ink2">Try sample customer questions against this assistant's saved business profile and approved FAQs. This preview never sends a message.</p>
+          <form onSubmit={previewReply} className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={previewMessage} onChange={e=>setPreviewMessage(e.target.value)} maxLength={2000} placeholder="e.g. What time do you open?" className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"/><button disabled={previewBusy||!previewMessage.trim()} className="rounded-lg bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-40">{previewBusy?'Testing…':'Preview reply'}</button></form>
+          {previewResult&&<div className="mt-3 whitespace-pre-wrap rounded-xl bg-surface2 p-3 text-sm">{previewResult}</div>}
         </section>
         <section className="rounded-2xl border border-line p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Live inbox & human handoff</h3><p className="mt-1 text-xs text-ink3">Replies are available only inside the provider's 24-hour customer-service window.</p></div><button type="button" onClick={()=>active&&loadInbox(active.id)} className="rounded-lg border border-line px-3 py-2 text-xs">Refresh inbox</button></div>

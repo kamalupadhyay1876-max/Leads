@@ -10,19 +10,31 @@ const nav = [
   { href: '/app/reports', label: 'Reports' },
   { href: '/app/connectors', label: 'Connectors' },
   { href: '/app/settings', label: 'Settings' },
+  { href: '/app/team', label: 'Team' },
+  { href: '/billing', label: 'Billing' },
 ]
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [me, setMe] = useState<{ user: { name: string; email: string; role: string }; workspace: { name: string } } | null>(null)
+  const [me, setMe] = useState<{ user: { name: string; email: string; role: string }; workspace: { id: string; name: string } } | null>(null)
+  const [workspaces, setWorkspaces] = useState<{id:string;name:string;role:string}[]>([])
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
 
   useEffect(() => {
-    fetch('/api/auth').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    fetch('/api/auth').then((r) => (r.ok ? r.json() : null)).then(async (data) => {
       if (!data) { router.push('/login'); return }
       setMe(data)
+      const [w, p] = await Promise.all([fetch('/api/workspaces'), fetch('/api/platform')])
+      if (w.ok) { const wd = await w.json(); setWorkspaces(wd.workspaces ?? []) }
+      setIsPlatformAdmin(p.ok)
     }).catch(() => undefined)
   }, [router])
+
+  const switchWorkspace = async (workspaceId:string) => {
+    const response = await fetch('/api/workspaces', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({workspaceId}) })
+    if (response.ok) { router.refresh(); window.location.reload() }
+  }
 
   const signOut = async () => {
     await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) })
@@ -36,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div>
             <Link href="/app" className="text-[17px] font-medium tracking-tight">LEads</Link>
             <p className="mt-0.5 text-[12px] text-ink3">{me?.workspace.name ?? '—'}</p>
+            {workspaces.length > 1 && <select aria-label="Switch workspace" value={me?.workspace.id ?? ''} onChange={e=>switchWorkspace(e.target.value)} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-xs">{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>}
           </div>
           <button type="button" onClick={signOut} className="text-[12px] text-ink3 hover:text-ink lg:hidden">Sign out</button>
         </div>
@@ -51,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )
           })}
         </nav>
+        {isPlatformAdmin && <Link href="/platform" className="mt-3 block rounded-lg px-3 py-2 text-[13px] font-medium text-accent hover:bg-accentSoft">Super Admin</Link>}
 
         <div className="mt-6 hidden border-t border-line pt-4 lg:block">
           <p className="text-[12px] text-ink3">{me?.user.email ?? ''}</p>

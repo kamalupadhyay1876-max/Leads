@@ -131,7 +131,7 @@ export async function processAutomationEvent(eventId: string) {
          from automation_channel_links l
          join automation_bots b on b.id=l.bot_id and b.workspace_id=l.workspace_id
         where l.workspace_id=$1 and l.bot_id=$2 and l.channel=$3 and l.provider_account_id=$4
-          and l.status='connected' and b.status in ('active','testing')`,
+          and l.status='connected' and b.status='active'`,
       [claimed.workspace_id, claimed.bot_id, claimed.channel, payload.providerAccountId ?? ''],
     )
     if (!config?.access_token_sealed) {

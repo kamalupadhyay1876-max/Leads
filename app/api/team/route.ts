@@ -11,7 +11,7 @@ export async function GET(){const s=await getSession().catch(()=>null);if(!s)ret
 export async function POST(req:Request){const blocked=guard(req);if(blocked)return blocked;const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in.')
  if(!['owner','admin'].includes(s.role))return fail(403,'forbidden','Workspace admin required.')
  const b=await req.json().catch(()=>null) as {email?:string;role?:string}|null;const email=b?.email?.trim().toLowerCase()
- if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['admin','member'].includes(b?.role??''))return fail(422,'invalid_invite','Enter a valid email and choose admin or member.')
+ if(!b||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['admin','member'].includes(b.role??''))return fail(422,'invalid_invite','Enter a valid email and choose admin or member.')
  const exists=await one('select 1 from memberships m join users u on u.id=m.user_id where m.workspace_id=$1 and lower(u.email)=$2',[s.workspaceId,email]);if(exists)return fail(409,'already_member','This person is already in the workspace.')
  const token=newToken();const invite=await one<{id:string}>("insert into invites(workspace_id,email,role,token_hash,invited_by,expires_at) values($1,$2,$3,$4,$5,now()+interval '7 days') on conflict do nothing returning id",[s.workspaceId,email,b.role,hashToken(token),s.userId])
  if(!invite)return fail(409,'invite_exists','An active invitation already exists for this email.')

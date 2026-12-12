@@ -63,7 +63,8 @@ with header `Authorization: Bearer YOUR_AUTOMATION_WORKER_TOKEN`, ideally every 
 - STOP / UNSUBSCRIBE / CANCEL / REMOVE ME / OPT OUT suppresses automation for that conversation.
 - Unknown questions trigger a conservative handoff response and set the conversation to human takeover.
 - Staff can take over, send a manual reply inside the 24-hour window, and return the conversation to the bot.
-- Media, audio, image understanding, product catalog sync, order/booking integrations, bulk campaigns, template-message management, token refresh automation, delivery receipts, and a full SLA/monitoring layer are not included in this phase.
+- Instagram long-lived tokens can be refreshed manually from the channel controls. WhatsApp token renewal is not automated; expired/revoked WhatsApp grants require official Embedded Signup again.
+- Media, audio, image understanding, product catalog sync, order/booking integrations, bulk campaigns, template-message management, delivery receipts, and a full SLA/monitoring layer are not included in this phase.
 - Store and process customer message data only under a published privacy/retention policy. Add data export/deletion, retention jobs, incident response, and backup/restore before public launch.
 
 ## Activation checklist

@@ -65,3 +65,17 @@ A bot is **Live** only after both the selected channel's activation checks and a
 6. Backup/restore, retention/deletion, audit redaction, abuse suspension, and incident-response drills.
 
 No launch claim should rely on Terms and Privacy Policy alone. Security depends on isolation, authorization, encryption, operational controls, provider compliance, and tested recovery.
+
+
+## Draft automation studio now implemented
+
+The current upgrade adds an initial, workspace-scoped setup layer:
+- Ten reviewed starter templates for common business categories.
+- Draft assistant creation with WhatsApp and Instagram channel targets; both are selected by default.
+- Business profile and assistant instruction editing.
+- Workspace-bound FAQ/knowledge entries, capped at 100 per bot.
+- Separate channel-link state records for each selected bot channel.
+- Composite foreign keys bind knowledge and channel-link rows to the same workspace as their bot.
+- Security smoke audit now checks that anonymous requests cannot read automation configuration.
+
+This is deliberately not the live bot runtime. The API rejects attempts to set a bot to `active`. WhatsApp/Instagram authorization, token exchange and refresh, webhook subscriptions/signature verification, durable queues, AI inference, outbound messages, test conversations and human takeover remain unimplemented and must pass the launch tests above before activation.

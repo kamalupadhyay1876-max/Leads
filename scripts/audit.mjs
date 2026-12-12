@@ -95,7 +95,7 @@ if (health.status === 0) {
 
 ok('health endpoint answers', health.status === 200, health.body.slice(0, 80))
 
-for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/leads/00000000-0000-0000-0000-000000000000']) {
+for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/automations', '/api/automations/knowledge?botId=00000000-0000-0000-0000-000000000000', '/api/leads/00000000-0000-0000-0000-000000000000']) {
   const response = await call(path)
   ok(`${path} refuses an anonymous read`, response.status === 401, String(response.status))
 }

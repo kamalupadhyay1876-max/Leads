@@ -18,10 +18,12 @@ type NormalizedMessage = {
 }
 
 function signatureValid(raw: string, signature: string | null) {
-  const secret = process.env.META_APP_SECRET || process.env.META_IG_APP_SECRET || ''
-  if (!secret || !signature?.startsWith('sha256=')) return false
-  const expected = 'sha256=' + createHmac('sha256', secret).update(raw, 'utf8').digest('hex')
-  return timingSafeEqualStr(expected, signature)
+  const secrets = [process.env.META_APP_SECRET,process.env.META_IG_APP_SECRET].filter((value):value is string=>Boolean(value))
+  if (!secrets.length || !signature?.startsWith('sha256=')) return false
+  return secrets.some(secret=>{
+    const expected = 'sha256=' + createHmac('sha256', secret).update(raw, 'utf8').digest('hex')
+    return timingSafeEqualStr(expected, signature)
+  })
 }
 
 function normalize(payload: any): NormalizedMessage[] {

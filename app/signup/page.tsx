@@ -1,32 +1,10 @@
-import type { Metadata } from 'next'
-import { one, hasDb } from '@/lib/db'
-import { AuthForm } from '@/components/auth-form'
-
-export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Private admin setup' }
-
-export default async function SignupPage() {
-  let available = false
-  if (hasDb()) {
-    try {
-      const row = await one<{ count: number | string }>('select count(*)::int as count from users')
-      available = Number(row?.count ?? 0) === 0
-    } catch {
-      available = false
-    }
-  }
-
-  return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1080px] items-center px-6 py-16 lg:px-10">
-      {available ? (
-        <AuthForm mode="signup" />
-      ) : (
-        <section className="w-full max-w-sm">
-          <h1 className="text-[26px] font-medium tracking-tight">Private setup is locked</h1>
-          <p className="mt-3 text-[14px] leading-6 text-ink2">LEads is configured for one private administrator. The first admin account has already been created, so public registration and invitations are disabled.</p>
-          <a href="/login" className="mt-6 inline-flex rounded-xl bg-accent px-5 py-3 text-[14px] text-white">Sign in to LEads</a>
-        </section>
-      )}
-    </main>
-  )
+'use client'
+import { useState } from 'react'
+import Link from 'next/link'
+export default function SignupPage(){
+ const [name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[workspace,setWorkspace]=useState(''),[slug,setSlug]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
+ const slugify=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setMessage('');const r=await fetch('/api/business-signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password,workspace,slug:slug||slugify(workspace)})});const d=await r.json().catch(()=>({}));setBusy(false);setMessage(r.ok?'Verification email sent. Open your inbox and verify within 30 minutes.':d?.error?.message||'Signup could not be completed.')}
+ const field=(label:string,value:string,set:(v:string)=>void,type='text',min?:number)=><label className="block"><span className="mb-1.5 block text-sm text-ink2">{label}</span><input required type={type} minLength={min} value={value} onChange={e=>set(e.target.value)} className="w-full rounded-xl border border-line bg-surface px-3 py-3 text-sm outline-none focus:border-accent" /></label>
+ return <main className="mx-auto flex min-h-screen w-full max-w-[1080px] items-center px-6 py-16"><section className="w-full max-w-md"><p className="text-xs uppercase tracking-[.2em] text-ink3">LEads CRM</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Create your business workspace</h1><p className="mt-2 text-sm leading-6 text-ink2">Your owner account is created only after your email is verified.</p><form onSubmit={submit} className="mt-8 space-y-4">{field('Your name',name,setName)}{field('Business email',email,setEmail,'email')}{field('Business name',workspace,v=>{setWorkspace(v);setSlug(slugify(v))})}{field('Workspace address',slug,setSlug)}{field('Password (10+ characters)',password,setPassword,'password',10)}<button disabled={busy} className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-medium text-white disabled:opacity-50">{busy?'Sending…':'Create workspace'}</button></form>{message&&<p className="mt-4 rounded-xl bg-accentSoft p-3 text-sm text-ink2">{message}</p>}<p className="mt-6 text-sm text-ink3">Already have an account? <Link className="text-accent" href="/login">Sign in</Link></p></section></main>
 }

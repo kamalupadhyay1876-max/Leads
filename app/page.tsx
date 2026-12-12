@@ -1,41 +1,37 @@
 import Link from 'next/link'
 
 const rows = [
-  ['Instagram & Facebook ads', 'Meta lead forms pulled through the Graph API, tagged with the ad that paid for them.'],
-  ['Your website form', 'One POST to a private URL. Works with any site, any builder.'],
-  ['WhatsApp', 'Cloud API webhook, with the verification handshake handled.'],
-  ['Google Sheets', 'New rows pulled from a sheet you already keep.'],
-  ['CSV export', 'Paste a spreadsheet from anywhere else. Columns are matched for you.'],
-  ['By hand', 'Type one in when someone calls.'],
+  ['One private owner', 'The first authorised setup creates the sole administrator. Additional accounts and invitations stay disabled.'],
+  ['One lead inbox', 'Keep incoming leads, notes, follow-ups and pipeline stages in one private workspace.'],
+  ['Connected services', 'Configure supported Google, Meta, WhatsApp, email and Redis credentials from the admin settings.'],
 ]
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-[1080px] px-6 py-16 lg:px-10">
       <header className="flex items-baseline justify-between">
-        <p className="text-[17px] font-medium tracking-tight">LEads</p>
+        <p className="text-[17px] font-medium tracking-tight">LEads · Private CRM</p>
         <nav className="flex items-center gap-6 text-[14px]">
           <Link href="/login" className="text-ink2 hover:text-ink">Sign in</Link>
-          <Link href="/signup" className="rounded-xl bg-accent px-4 py-2 text-white">Create a workspace</Link>
+          <Link href="/signup" className="rounded-xl bg-accent px-4 py-2 text-white">First-time admin setup</Link>
         </nav>
       </header>
 
       <section className="mt-20 max-w-[38rem]">
         <h1 className="text-[40px] font-medium leading-[1.08] tracking-tight lg:text-[52px]">
-          Every lead in one place, whatever it came from.
+          Your leads, in one private workspace.
         </h1>
         <p className="mt-5 text-[17px] leading-relaxed text-ink2">
-          Ads, forms, sheets and WhatsApp all land in one inbox with the source attached. Connect a channel
-          once; after that you never chase a lead across three apps again.
+          LEads is configured for one owner-admin, not a public SaaS or multi-user product. Create the first admin account with the private setup code, then sign in to manage your leads and integrations.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Start free</Link>
-          <Link href="/login" className="rounded-xl border border-line px-5 py-3 text-[15px] text-ink">I have an account</Link>
+          <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Set up first admin</Link>
+          <Link href="/login" className="rounded-xl border border-line px-5 py-3 text-[15px] text-ink">Sign in</Link>
         </div>
       </section>
 
       <section className="mt-20 border-t border-line pt-10">
-        <h2 className="text-[15px] uppercase tracking-wide text-ink3">Sources</h2>
+        <h2 className="text-[15px] uppercase tracking-wide text-ink3">Private workspace</h2>
         <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
           {rows.map(([name, blurb]) => (
             <div key={name}>
@@ -46,17 +42,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mt-20 border-t border-line pt-10">
-        <h2 className="text-[15px] uppercase tracking-wide text-ink3">What it does not do</h2>
-        <ul className="mt-5 space-y-2 text-[14px] leading-relaxed text-ink2">
-          <li>It does not send cold messages, run ads, or message your customers for you.</li>
-          <li>It does not invent a price or a promise. It stores what came in and shows you where it came from.</li>
-          <li>It does not share your data with other workspaces. Every query is scoped to your workspace id.</li>
-        </ul>
-      </section>
-
       <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3">
-        <p>LEads · built to run on your own Postgres · <Link href="/signup" className="underline">create a workspace</Link></p>
+        <p>LEads · private single-admin CRM · <Link href="/login" className="underline">sign in</Link></p>
       </footer>
     </main>
   )

@@ -8,7 +8,7 @@ export function pool(): Pool {
   if (!g.__leadsPool) {
     g.__leadsPool = new Pool({
       connectionString: url,
-      ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: true },
+      ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' },
       max: 5,
       idleTimeoutMillis: 20_000,
     })

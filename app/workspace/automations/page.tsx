@@ -55,6 +55,40 @@ export default function AutomationsPage(){
   }
   useEffect(()=>{load()},[])
   useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id)}else setKnowledge([])},[selected])
+  async function connectChannel(channel:string){
+    if(!active)return
+    setConnecting(channel);setNotice('')
+    try{
+      const start=await fetch('/api/automations/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({botId:active.id,channel})})
+      const setup=await start.json().catch(()=>({}))
+      if(!start.ok)throw new Error(setup?.error?.message||'Could not start Meta connection.')
+      if(channel==='instagram'){if(!setup.authorizationUrl)throw new Error('Instagram authorization URL was not returned.');window.location.assign(setup.authorizationUrl);return}
+      await ensureFacebookSdk(setup.appId)
+      const sessionInfoPromise=new Promise<Record<string,string>>((resolve,reject)=>{
+        const timer=window.setTimeout(()=>{window.removeEventListener('message',handler);reject(new Error('WhatsApp setup timed out. Please try again.'))},240000)
+        const handler=(event:MessageEvent)=>{
+          if(event.origin!=='https://www.facebook.com')return
+          let data:any
+          try{data=typeof event.data==='string'?JSON.parse(event.data):event.data}catch{return}
+          if(data?.type!=='WA_EMBEDDED_SIGNUP')return
+          if(data.event==='CANCEL'){window.clearTimeout(timer);window.removeEventListener('message',handler);reject(new Error('WhatsApp signup was cancelled.'));return}
+          if(data.event==='FINISH'){window.clearTimeout(timer);window.removeEventListener('message',handler);resolve(data.data||data)}
+        }
+        window.addEventListener('message',handler)
+      })
+      const codePromise=new Promise<string>((resolve,reject)=>{
+        if(!window.FB){reject(new Error('Meta SDK is not available.'));return}
+        window.FB.login(response=>{const code=response.authResponse?.code;if(code)resolve(code);else reject(new Error('Meta did not return an authorization code.'))},{config_id:setup.configId,response_type:'code',override_default_response_type:true,extras:{setup:{}}})
+      })
+      const [code,info]=await Promise.all([codePromise,sessionInfoPromise])
+      const complete=await fetch('/api/automations/connect/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:setup.state,code,phoneNumberId:info.phone_number_id||info.phoneNumberId,wabaId:info.waba_id||info.wabaId,businessId:info.business_id||info.businessId})})
+      const result=await complete.json().catch(()=>({}))
+      if(!complete.ok)throw new Error(result?.error?.message||'WhatsApp connection could not be verified.')
+      setNotice('WhatsApp connected. Send a test message to verify webhook delivery before activation.')
+      await load()
+    }catch(error){setNotice(error instanceof Error?error.message:'Channel connection failed.')}
+    finally{setConnecting('')}
+  }
   async function createBot(e:FormEvent){
     e.preventDefault();setBusy(true);setNotice('')
     const r=await fetch('/api/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,templateCode,channels})})

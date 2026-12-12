@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react'
 type W={id:string;name:string;slug:string;status:string;owner_email:string|null;plan:string;subscription_status:string}
 type P={id:string;workspace_name:string;plan_code:string;amount_paise:number;upi_reference:string;payer_name:string;status:string}
 export default function PlatformPage(){
- const [ws,setWs]=useState<W[]>([]),[payments,setPayments]=useState<P[]>([]),[summary,setSummary]=useState<any>({}),[events,setEvents]=useState<any[]>([]),[error,setError]=useState(''),[claimCode,setClaimCode]=useState('')
+ const [ws,setWs]=useState<W[]>([]),[payments,setPayments]=useState<P[]>([]),[summary,setSummary]=useState<any>({}),[events,setEvents]=useState<any[]>([]),[error,setError]=useState(''),[claimCode,setClaimCode]=useState(''),[billingMessage,setBillingMessage]=useState('')
  async function load(){const r=await fetch('/api/platform');const d=await r.json().catch(()=>({}));if(!r.ok){setError(d?.error?.message||'Super Admin access required.');return}setError('');setWs(d.workspaces||[]);setPayments(d.payments||[]);setSummary(d.summary||{});const a=await fetch('/api/platform/audit');if(a.ok){const x=await a.json();setEvents(x.events||[])}}
  useEffect(()=>{load()},[])
  async function claim(e:React.FormEvent){e.preventDefault();const r=await fetch('/api/platform/bootstrap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bootstrapCode:claimCode})});const d=await r.json().catch(()=>({}));if(!r.ok){setError(d?.error?.message||'Bootstrap failed.');return}setClaimCode('');load()}

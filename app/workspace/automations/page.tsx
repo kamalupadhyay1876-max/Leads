@@ -6,6 +6,23 @@ import { PageHead } from '@/components/app-shell'
 type Template={code:string;name:string;category:string;description:string;welcome:string;instructions:string;starterFaqs:{question:string;answer:string}[]}
 type Bot={id:string;name:string;template_code:string;channels?:{channel:string;status:string}[];business_profile:Record<string,string>;instructions:string;status:string;knowledgeCount:number}
 type Knowledge={id:string;question:string;answer:string}
+type FbResponse={authResponse?:{code?:string}}
+type FbSdk={init:(options:{appId:string;cookie:boolean;xfbml:boolean;version:string})=>void;login:(callback:(response:FbResponse)=>void,options:Record<string,unknown>)=>void}
+declare global { interface Window { FB?:FbSdk; fbAsyncInit?:()=>void } }
+
+async function ensureFacebookSdk(appId:string){
+  if(window.FB){window.FB.init({appId,cookie:true,xfbml:false,version:'v27.0'});return}
+  await new Promise<void>((resolve,reject)=>{
+    let script=document.getElementById('leads-facebook-sdk') as HTMLScriptElement|null
+    const timer=window.setTimeout(()=>reject(new Error('Meta login SDK did not load.')),15000)
+    window.fbAsyncInit=()=>{
+      if(!window.FB){window.clearTimeout(timer);reject(new Error('Meta login SDK did not initialize.'));return}
+      window.FB.init({appId,cookie:true,xfbml:false,version:'v27.0'})
+      window.clearTimeout(timer);resolve()
+    }
+    if(!script){script=document.createElement('script');script.id='leads-facebook-sdk';script.async=true;script.defer=true;script.crossOrigin='anonymous';script.src='https://connect.facebook.net/en_US/sdk.js';document.body.appendChild(script)}
+  })
+}
 
 export default function AutomationsPage(){
   const [templates,setTemplates]=useState<Template[]>([])
@@ -21,6 +38,7 @@ export default function AutomationsPage(){
   const [instructions,setInstructions]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
+  const [connecting,setConnecting]=useState('')
 
   const active=useMemo(()=>bots.find(b=>b.id===selected)??null,[bots,selected])
   async function load(){

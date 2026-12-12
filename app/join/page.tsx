@@ -1,0 +1,6 @@
+'use client'
+import {useState} from 'react'
+import Link from 'next/link'
+export default function JoinPage(){const [message,setMessage]=useState(''),[busy,setBusy]=useState(false)
+ async function accept(){const token=new URLSearchParams(window.location.search).get('token');if(!token){setMessage('Invitation link is missing.');return}setBusy(true);const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});const d=await r.json().catch(()=>({}));setBusy(false);if(r.ok){window.location.href='/app';return}setMessage(d?.error?.message||'Could not accept invitation.')}
+ return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6"><h1 className="text-2xl font-semibold">Join a LEads workspace</h1><p className="mt-3 text-sm leading-6 text-ink2">Sign in with the email address that received this invitation, then accept it.</p><button onClick={accept} disabled={busy} className="mt-6 rounded-xl bg-accent px-5 py-3 text-sm text-white disabled:opacity-50">{busy?'Accepting…':'Accept invitation'}</button>{message&&<p className="mt-4 text-sm text-danger">{message}</p>}<Link href="/login" className="mt-5 text-sm text-accent">Sign in</Link></main>}

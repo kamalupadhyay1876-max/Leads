@@ -61,6 +61,12 @@ export async function PATCH(req: Request) {
   const session=await getSession().catch(()=>null)
   if(!session)return fail(401,'unauthorised','Sign in first.')
   const parsed=await parseBody(req,stateSchema);if(!parsed.ok)return parsed.response
+  const current=await one<{id:string;status:string}>(
+    'select id,status from automation_conversations where id=$1 and workspace_id=$2',
+    [parsed.data.conversationId,session.workspaceId],
+  )
+  if(!current)return fail(404,'conversation_not_found','Conversation not found.')
+  if(current.status==='opted_out')return fail(409,'conversation_opted_out','An opted-out conversation cannot be resumed from the inbox.')
   const updated=await one(
     'update automation_conversations set status=$3,updated_at=now() where id=$1 and workspace_id=$2 returning id,status',
     [parsed.data.conversationId,session.workspaceId,parsed.data.status],

@@ -1,4 +1,6 @@
 import { audit } from '@/lib/audit'
+import { getAppSecret } from '@/lib/app-secrets'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, json, notConfigured } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
@@ -34,13 +36,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
   if (connector.status !== 'active') return fail(409, 'paused', 'This connector is paused.')
 
   const type = req.headers.get('content-type') ?? ''
+  const rawBody = await req.text()
+  if (connector.kind === 'whatsapp' || connector.kind === 'meta_lead_ads') {
+    const appSecret = await getAppSecret('META_APP_SECRET') ?? process.env.META_APP_SECRET
+    const supplied = req.headers.get('x-hub-signature-256') ?? ''
+    if (!appSecret || !/^sha256=[a-f0-9]{64}$/i.test(supplied)) {
+      return fail(401, 'bad_signature', 'A valid Meta webhook signature is required.')
+    }
+    const expected = `sha256=${createHmac('sha256', appSecret).update(rawBody).digest('hex')}`
+    const left = Buffer.from(supplied)
+    const right = Buffer.from(expected)
+    if (left.length !== right.length || !timingSafeEqual(left, right)) {
+      return fail(401, 'bad_signature', 'A valid Meta webhook signature is required.')
+    }
+  }
   let body: Record<string, unknown> = {}
   try {
-    if (type.includes('application/json')) body = (await req.json()) as Record<string, unknown>
-    else if (type.includes('form')) body = Object.fromEntries((await req.formData()).entries())
-    else body = { raw: await req.text() }
+    if (type.includes('application/json')) body = JSON.parse(rawBody) as Record<string, unknown>
+    else if (type.includes('form')) body = Object.fromEntries(new URLSearchParams(rawBody).entries())
+    else body = { raw: rawBody }
   } catch {
-    return fail(400, 'bad_body', 'Send JSON or form data.')
+    return fail(400, 'bad_body', 'Send valid JSON or form data.')
   }
 
   const name = pick(body, ['name', 'full_name', 'fullName', 'customer_name', 'firstName'])
@@ -84,7 +100,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
 
   const connector = await one<{ id: string }>(`select id from connectors where hook_key = $1 and revoked_at is null`, [key])
   if (!connector) return fail(404, 'unknown_hook', 'This intake URL is not active.')
-  if (mode !== 'subscribe' || !token || token !== process.env.WHATSAPP_VERIFY_TOKEN) return fail(403, 'verify_failed', 'Verification token does not match.')
+  const expected = await getAppSecret('WHATSAPP_VERIFY_TOKEN') ?? process.env.WHATSAPP_VERIFY_TOKEN
+  if (mode !== 'subscribe' || !token || !expected || token !== expected) return fail(403, 'verify_failed', 'Verification token does not match.')
 
   return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } })
 }

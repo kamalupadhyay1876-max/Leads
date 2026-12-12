@@ -9,7 +9,6 @@ const nav = [
   { href: '/app/pipeline', label: 'Pipeline' },
   { href: '/app/reports', label: 'Reports' },
   { href: '/app/connectors', label: 'Connectors' },
-  { href: '/app/team', label: 'Team' },
   { href: '/app/settings', label: 'Settings' },
 ]
 

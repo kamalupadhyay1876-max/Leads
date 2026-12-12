@@ -9,6 +9,9 @@ import { authSchema } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
 
+// A fixed, app-wide advisory lock serializes first-account creation across all app instances.
+const BOOTSTRAP_LOCK = 73190421
+
 export async function POST(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
@@ -23,34 +26,49 @@ export async function POST(req: Request) {
   if (body.action !== 'logout' && !hasDb()) return notConfigured()
 
   if (body.action === 'signup') {
-    const existing = await one(`select id from users where lower(email) = $1`, [body.email])
-    if (existing) return fail(409, 'email_taken', 'That email already has an account. Sign in instead.')
-
-    const taken = await one(`select id from workspaces where slug = $1`, [body.slug])
-    if (taken) return fail(409, 'slug_taken', 'That workspace address is taken. Try another.')
-
     const passwordHash = await hashPassword(body.password)
-    const created = await tx(async (client) => {
-      const user = (await client.query(`insert into users (email, password_hash, name) values ($1,$2,$3) returning id`, [body.email, passwordHash, body.name])).rows[0] as { id: string }
-      const workspace = (await client.query(`insert into workspaces (name, slug) values ($1,$2) returning id`, [body.workspace, body.slug])).rows[0] as { id: string }
+    const result = await tx(async (client) => {
+      // Transaction-scoped lock makes the bootstrap check atomic across Railway replicas.
+      await client.query('select pg_advisory_xact_lock($1)', [BOOTSTRAP_LOCK])
+      const countRows = await client.query('select count(*)::int as count from users')
+      const userCount = Number((countRows.rows[0] as { count: number | string }).count)
+      if (userCount > 0) return { locked: true as const }
+
+      const slugRows = await client.query('select id from workspaces where slug = $1', [body.slug])
+      if (slugRows.rows.length) return { slugTaken: true as const }
+
+      const user = (await client.query(
+        `insert into users (email, password_hash, name) values ($1,$2,$3) returning id`,
+        [body.email, passwordHash, body.name],
+      )).rows[0] as { id: string }
+      const workspace = (await client.query(
+        `insert into workspaces (name, slug) values ($1,$2) returning id`,
+        [body.workspace, body.slug],
+      )).rows[0] as { id: string }
       await client.query(`insert into memberships (workspace_id, user_id, role) values ($1,$2,'owner')`, [workspace.id, user.id])
-      return { userId: user.id, workspaceId: workspace.id }
+      return { locked: false as const, userId: user.id, workspaceId: workspace.id }
     })
 
-    const session = await createSession(created.userId, { ip, userAgent: req.headers.get('user-agent') ?? '' })
+    if ('locked' in result && result.locked) return fail(403, 'signup_closed', 'The private LEads admin account has already been created. Public registration is permanently closed.')
+    if ('slugTaken' in result && result.slugTaken) return fail(409, 'slug_taken', 'That workspace address is taken. Try another.')
+
+    const session = await createSession(result.userId, { ip, userAgent: req.headers.get('user-agent') ?? '' })
     const jar = await cookies()
     jar.set({ ...cookieOptions(session.expires), value: session.token })
 
-    await audit({ workspaceId: created.workspaceId, actor: body.email, action: 'auth.signup', ip })
-    return json({ ok: true, workspaceId: created.workspaceId }, { status: 201 })
+    await audit({ workspaceId: result.workspaceId, actor: body.email, action: 'auth.signup', ip, detail: { bootstrapOwner: true } })
+    return json({ ok: true, workspaceId: result.workspaceId, role: 'owner' }, { status: 201 })
   }
 
   if (body.action === 'login') {
     const user = await one<{ id: string; password_hash: string; disabled_at: string | null }>(
-      `select id, password_hash, disabled_at from users where lower(email) = $1`,
+      `select u.id, u.password_hash, u.disabled_at
+         from users u
+         join memberships m on m.user_id = u.id
+        where lower(u.email) = $1 and m.role = 'owner'
+        order by m.created_at asc limit 1`,
       [body.email],
     )
-    // same message and roughly the same work whether the email exists or not
     const valid = user ? await verifyPassword(body.password, user.password_hash) : await verifyPassword(body.password, 'scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA')
     if (!user || !valid || user.disabled_at) {
       await audit({ actor: body.email, action: 'auth.login_failed', ip })

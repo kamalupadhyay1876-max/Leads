@@ -28,8 +28,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
 
   return (
     <form onSubmit={submit} className="w-full max-w-sm" noValidate>
-      <h1 className="text-[26px] font-medium tracking-tight">{mode === 'signup' ? 'Create a workspace' : 'Sign in'}</h1>
-      <p className="mt-2 text-[14px] text-ink2">{mode === 'signup' ? 'One workspace per business. You can invite people later.' : 'Your leads are where you left them.'}</p>
+      <h1 className="text-[26px] font-medium tracking-tight">{mode === 'signup' ? 'Create your private admin account' : 'Sign in'}</h1>
+      <p className="mt-2 text-[14px] text-ink2">{mode === 'signup' ? 'Private administrator setup. This is the only account that can be created.' : 'Your leads are where you left them.'}</p>
       <div className="mt-7 space-y-4">
         {mode === 'signup' && (
           <>
@@ -43,11 +43,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       </div>
       {message && <p className="mt-4 text-[13px] text-danger">{message}</p>}
       <button type="submit" disabled={busy} className="mt-6 w-full rounded-xl bg-accent px-5 py-3 text-[15px] text-white disabled:opacity-50">
-        {busy ? 'Working…' : mode === 'signup' ? 'Create workspace' : 'Sign in'}
+        {busy ? 'Working…' : mode === 'signup' ? 'Create admin account' : 'Sign in'}
       </button>
       <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
         {mode === 'signup'
-          ? <>Already have one? <Link href="/login" className="underline">Sign in</Link></>
+          ? <>Already set up? <Link href="/login" className="underline">Sign in</Link></>
           : <><Link href="/signup" className="underline">Create a workspace</Link><Link href="/forgot" className="underline">Forgot your password?</Link></>}
       </p>
     </form>

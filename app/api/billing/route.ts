@@ -19,7 +19,9 @@ export async function POST(req:Request) {
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
  if(!['owner','admin'].includes(s.role)) return fail(403,'forbidden','Workspace owner or admin required.')
  const b=await req.json().catch(()=>null) as {planCode?:string;upiReference?:string;payerName?:string}|null
- if(!b || typeof b.planCode !== 'string' || !Object.prototype.hasOwnProperty.call(PLANS,b.planCode) || typeof b.upiReference !== 'string' || b.upiReference.trim().length<6 || b.upiReference.length>80 || typeof b.payerName !== 'string' || !b.payerName.trim() || b.payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
+ const planCode=b?.planCode, upiReference=b?.upiReference, payerName=b?.payerName
+ if(typeof planCode!=='string'||!Object.prototype.hasOwnProperty.call(PLANS,planCode)||typeof upiReference!=='string'||upiReference.trim().length<6||upiReference.length>80||typeof payerName!=='string'||!payerName.trim()||payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
+ const amountPaise=PLANS[planCode]
  try {
   const result=await tx(async c=>{
    // Serialize submissions per workspace: parallel requests cannot create
@@ -27,7 +29,7 @@ export async function POST(req:Request) {
    await c.query('select id from workspaces where id=$1 for update',[s.workspaceId])
    const pending=await c.query("select id from payment_requests where workspace_id=$1 and status='pending' limit 1",[s.workspaceId])
    if(pending.rows.length) return {kind:'pending' as const}
-   const created=await c.query('insert into payment_requests(workspace_id,plan_code,amount_paise,upi_reference,payer_name) values($1,$2,$3,$4,$5) returning id',[s.workspaceId,b.planCode,PLANS[b.planCode],b.upiReference.trim(),b.payerName.trim()])
+   const created=await c.query('insert into payment_requests(workspace_id,plan_code,amount_paise,upi_reference,payer_name) values($1,$2,$3,$4,$5) returning id',[s.workspaceId,planCode,amountPaise,upiReference.trim(),payerName.trim()])
    return {kind:'created' as const,id:(created.rows[0] as {id:string}).id}
   })
   if(result.kind==='pending') return fail(409,'payment_pending','A payment request is already awaiting review.')

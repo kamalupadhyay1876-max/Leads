@@ -53,7 +53,13 @@ A bot is **Live** only after both the selected channel's activation checks and a
 - The billing page now displays a plan-specific UPI QR/deep link when the platform UPI ID is configured. QuickChart generates the QR image; the encoded content contains only merchant UPI details and the selected amount.
 - Payment submissions are serialized per workspace to prevent concurrent duplicate pending requests, and the API validates optional JSON fields before indexing the plan catalogue.
 - Sessions now fall back to another active membership if the selected workspace is suspended, so a suspended workspace does not unnecessarily lock a multi-workspace user out.
-- WhatsApp/Instagram official onboarding, provider-bound channel grants, webhook event routing, durable message queue, AI reply runtime, full versioned template/flow editor, and human handoff are **not yet implemented**. A starter template picker and draft business/FAQ editor are implemented below. Do not market or expose these as live capabilities until their tests pass.
+- Official Instagram Business Login and WhatsApp Embedded Signup connection flows are implemented, including one-time workspace-bound OAuth state, token/app/account validation, encrypted per-workspace/per-bot/per-channel token storage, WABA/Instagram webhook subscription calls, Instagram long-lived token refresh, and local disconnect/revocation.
+- Meta webhook GET verification and POST HMAC-SHA256 signature checks are implemented. Inbound WhatsApp/Instagram messages are normalized, mapped from provider account ID to a server-side tenant connection, deduplicated, and stored in a durable PostgreSQL event queue.
+- A best-effort after-response processor plus an authenticated retry worker endpoint are implemented. Configure a trusted scheduler to call `/api/internal/automation-worker` with `AUTOMATION_WORKER_TOKEN`.
+- The runtime supports deterministic FAQ matching, optional OpenAI-compatible / Groq chat completions, conservative no-answer fallback, 24-hour reply-window enforcement, opt-out suppression, and WhatsApp/Instagram text replies.
+- A workspace inbox supports conversation history, human takeover, manual replies, and returning conversations to the bot.
+- Activation is blocked until every selected channel has a valid encrypted grant and a first signed inbound webhook, the business name is present, and at least one non-placeholder approved FAQ exists. Draft/testing assistants do not send customer replies.
+- This remains an integration-ready implementation, not a verified production bot service: actual Meta credentials, app mode/review, app-level webhook configuration, provider account eligibility, AI provider credentials, scheduled worker, cross-tenant adversarial tests, and real WhatsApp/Instagram end-to-end tests are still required.
 
 ## Required launch tests
 
@@ -78,4 +84,4 @@ The current upgrade adds an initial, workspace-scoped setup layer:
 - Composite foreign keys bind knowledge and channel-link rows to the same workspace as their bot.
 - Security smoke audit now checks that anonymous requests cannot read automation configuration.
 
-This is deliberately not the live bot runtime. The API rejects attempts to set a bot to `active`. WhatsApp/Instagram authorization, token exchange and refresh, webhook subscriptions/signature verification, durable queues, AI inference, outbound messages, test conversations and human takeover remain unimplemented and must pass the launch tests above before activation.
+The live messaging path is implemented behind explicit activation gates. It is not enabled for any existing bot automatically. Actual customer activation remains blocked until the platform owner configures the Meta app/webhook and the workspace connects both selected channels and sends a signed test message. WhatsApp token refresh is not automated; expired WhatsApp grants require a new Embedded Signup. Instagram long-lived tokens can be refreshed manually from the channel controls.

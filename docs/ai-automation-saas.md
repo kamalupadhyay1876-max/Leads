@@ -58,6 +58,7 @@ A bot is **Live** only after both the selected channel's activation checks and a
 - A best-effort after-response processor plus an authenticated retry worker endpoint are implemented. Configure a trusted scheduler to call `/api/internal/automation-worker` with `AUTOMATION_WORKER_TOKEN`.
 - The runtime supports deterministic FAQ matching, optional OpenAI-compatible / Groq chat completions, conservative no-answer fallback, 24-hour reply-window enforcement, opt-out suppression, and WhatsApp/Instagram text replies.
 - A workspace inbox supports conversation history, human takeover, manual replies, and returning conversations to the bot.
+- A non-sending preview endpoint and UI let staff test a draft against its current business profile/FAQs. Explicit Activate/Pause controls call server-side readiness checks.
 - Activation is blocked until every selected channel has a valid encrypted grant and a first signed inbound webhook, the business name is present, and at least one non-placeholder approved FAQ exists. Draft/testing assistants do not send customer replies.
 - This remains an integration-ready implementation, not a verified production bot service: actual Meta credentials, app mode/review, app-level webhook configuration, provider account eligibility, AI provider credentials, scheduled worker, cross-tenant adversarial tests, and real WhatsApp/Instagram end-to-end tests are still required.
 

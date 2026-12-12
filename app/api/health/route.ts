@@ -4,18 +4,21 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   let database = 'not configured'
+  let dbError: string | undefined
   if (hasDb()) {
     try {
       const row = await one<{ ok: number }>('select 1 as ok')
       database = row?.ok === 1 ? 'postgres' : 'postgres (unreachable)'
-    } catch {
+    } catch (e) {
       database = 'postgres (unreachable)'
+      dbError = e instanceof Error ? (e as Error & { code?: string }).code ?? e.message.slice(0, 120) : 'unknown'
     }
   }
   return Response.json({
     ok: database === 'postgres',
     app: 'leads',
     database,
+    ...(dbError ? { databaseError: dbError } : {}),
     encryption: process.env.ENCRYPTION_KEY ? 'configured' : 'missing',
     google: process.env.GOOGLE_CLIENT_ID ? 'configured' : 'not set',
     meta: process.env.META_APP_ID ? 'configured' : 'not set',

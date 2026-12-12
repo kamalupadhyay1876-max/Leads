@@ -213,3 +213,45 @@ alter table payment_requests enable row level security;
 alter table platform_billing_settings enable row level security;
 alter table platform_audit_log enable row level security;
 revoke all privileges on platform_admins, subscriptions, payment_requests, platform_billing_settings, platform_audit_log from anon, authenticated;
+
+
+-- SaaS completion: verified public registration, session workspace selection and
+-- tenant-scoped integration credentials. All statements are additive/idempotent.
+alter table sessions add column if not exists active_workspace_id uuid references workspaces(id) on delete set null;
+create table if not exists pending_business_signups (
+ id uuid primary key default gen_random_uuid(),
+ email text not null,
+ name text not null,
+ workspace_name text not null,
+ workspace_slug text not null,
+ password_hash text not null,
+ token_hash text not null unique,
+ created_at timestamptz not null default now(),
+ expires_at timestamptz not null
+);
+create unique index if not exists pending_signup_email_idx on pending_business_signups(lower(email));
+create index if not exists pending_signup_expiry_idx on pending_business_signups(expires_at);
+create table if not exists workspace_integration_secrets (
+ id uuid primary key default gen_random_uuid(),
+ workspace_id uuid not null references workspaces(id) on delete cascade,
+ provider text not null check (provider in ('google','meta','whatsapp','webhook','custom')),
+ label text not null,
+ secret_sealed text not null,
+ secret_hint text not null default '',
+ created_by uuid references users(id) on delete set null,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ revoked_at timestamptz
+);
+create index if not exists workspace_integration_secrets_ws_idx on workspace_integration_secrets(workspace_id,created_at desc);
+create table if not exists workspace_settings (
+ workspace_id uuid primary key references workspaces(id) on delete cascade,
+ timezone text not null default 'Asia/Kolkata',
+ currency char(3) not null default 'INR',
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+alter table pending_business_signups enable row level security;
+alter table workspace_integration_secrets enable row level security;
+alter table workspace_settings enable row level security;
+revoke all privileges on pending_business_signups,workspace_integration_secrets,workspace_settings from anon,authenticated;

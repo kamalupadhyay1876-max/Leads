@@ -95,7 +95,7 @@ export default function AutomationsPage(){
       })
       const codePromise=new Promise<string>((resolve,reject)=>{
         if(!window.FB){reject(new Error('Meta SDK is not available.'));return}
-        window.FB.login(response=>{const code=response.authResponse?.code;if(code)resolve(code);else reject(new Error('Meta did not return an authorization code.'))},{config_id:setup.configId,response_type:'code',override_default_response_type:true,extras:{setup:{}}})
+        window.FB.login(response=>{const code=response.authResponse?.code;if(code)resolve(code);else reject(new Error('Meta did not return an authorization code.'))},{config_id:setup.configId,response_type:'code',override_default_response_type:true,extras:{setup:setup.solutionId?{solutionID:setup.solutionId}:{}}})
       })
       const [code,info]=await Promise.all([codePromise,sessionInfoPromise])
       const complete=await fetch('/api/automations/connect/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:setup.state,code,phoneNumberId:info.phone_number_id||info.phoneNumberId,wabaId:info.waba_id||info.wabaId,businessId:info.business_id||info.businessId})})

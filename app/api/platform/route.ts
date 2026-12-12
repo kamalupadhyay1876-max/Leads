@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   const admin = await getPlatformAdmin()
-  if (!admin) return fail(403, 'platform_admin_required', 'Platform administrator access required.')
+  if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Super Admin access required.')
   const [summary, workspaces, payments] = await Promise.all([
     one('select (select count(*) from workspaces)::text as businesses, (select count(*) from workspaces where status = \'active\')::text as active, (select count(*) from workspaces where status = \'suspended\')::text as suspended, (select count(*) from payment_requests where status = \'pending\')::text as pending_payments'),
     q('select w.id,w.name,w.slug,w.status,w.created_at,u.email as owner_email,coalesce(s.plan_code,w.plan,\'free\') as plan,coalesce(s.status,\'active\') as subscription_status from workspaces w left join memberships m on m.workspace_id=w.id and m.role=\'owner\' left join users u on u.id=m.user_id left join subscriptions s on s.workspace_id=w.id order by w.created_at desc limit 200'),

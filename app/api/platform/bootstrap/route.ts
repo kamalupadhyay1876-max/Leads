@@ -13,7 +13,7 @@ export async function POST(req:Request){
   const count=await c.query('select count(*)::int as count from platform_admins')
   if(Number((count.rows[0] as {count:number}).count)>0)return false
   await c.query("insert into platform_admins(user_id,role) values($1,'super_admin') on conflict(user_id) do nothing",[s.userId])
-  await c.query("insert into platform_audit_log(actor_user_id,action,target_type,target_id) values($1,'platform.bootstrap_claimed','user',$1)",[s.userId])
+  await c.query("insert into platform_audit_log(actor_user_id,action,target_type,target_id) values($1,'platform.bootstrap_claimed','user',$1::text)",[s.userId])
   return true
  })
  if(!claimed)return fail(409,'bootstrap_closed','Platform administrator bootstrap has already been claimed.')

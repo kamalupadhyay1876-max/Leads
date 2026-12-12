@@ -6,7 +6,7 @@ type PendingEvent = {
   workspace_id: string
   bot_id: string
   channel: 'whatsapp' | 'instagram'
-  payload: { senderId?: string; text?: string; timestamp?: number; providerAccountId?: string }
+  payload: { senderId?: string; text?: string; timestamp?: number; providerAccountId?: string; externalMessageId?: string }
 }
 
 type RuntimeConfig = {

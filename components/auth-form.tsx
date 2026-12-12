@@ -23,7 +23,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     const data = await response.json().catch(() => ({}))
     setBusy(false)
     if (!response.ok) { setErrors(data?.error?.fields ?? {}); setMessage(data?.error?.message ?? 'That did not work.'); return }
-    router.push('/app'); router.refresh()
+    router.push('/workspace'); router.refresh()
   }
 
   return (

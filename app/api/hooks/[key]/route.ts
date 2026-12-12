@@ -1,4 +1,5 @@
 import { audit } from '@/lib/audit'
+import { getAppSecret } from '@/lib/app-secrets'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, json, notConfigured } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
@@ -84,7 +85,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
 
   const connector = await one<{ id: string }>(`select id from connectors where hook_key = $1 and revoked_at is null`, [key])
   if (!connector) return fail(404, 'unknown_hook', 'This intake URL is not active.')
-  if (mode !== 'subscribe' || !token || token !== process.env.WHATSAPP_VERIFY_TOKEN) return fail(403, 'verify_failed', 'Verification token does not match.')
+  const expected = await getAppSecret('WHATSAPP_VERIFY_TOKEN') ?? process.env.WHATSAPP_VERIFY_TOKEN
+  if (mode !== 'subscribe' || !token || !expected || token !== expected) return fail(403, 'verify_failed', 'Verification token does not match.')
 
   return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } })
 }

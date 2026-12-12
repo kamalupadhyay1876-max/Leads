@@ -3,8 +3,7 @@ name: Expand uploaded project archive
 on:
   push:
     branches: [main]
-    paths:
-      - "leads-v4-audited.zip"
+  workflow_dispatch:
 
 permissions:
   contents: write

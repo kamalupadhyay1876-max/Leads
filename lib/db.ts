@@ -19,6 +19,7 @@ export function pool(): Pool {
 export const hasDb = () => Boolean(url)
 
 export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await ensureSchema()
   const result = await pool().query(sql, params)
   return result.rows as T[]
 }
@@ -29,6 +30,7 @@ export async function one<T = Record<string, unknown>>(sql: string, params: unkn
 }
 
 export async function tx<T>(fn: (client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<T>): Promise<T> {
+  await ensureSchema()
   const client = await pool().connect()
   try {
     await client.query('begin')

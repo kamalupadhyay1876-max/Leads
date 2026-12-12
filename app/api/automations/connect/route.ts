@@ -63,7 +63,7 @@ export async function DELETE(req:Request){
     try{
       const token=open(link.access_token_sealed,`automation-channel|${link.workspace_id}|${link.bot_id}|${link.channel}`)
       const version=process.env.META_GRAPH_VERSION||'v27.0'
-      const target=link.channel==='whatsapp'?link.provider_business_id:link.provider_account_id
+      const target=link.channel==='whatsapp'?link.provider_business_id:'me'
       if(target){
         const endpoint=new URL(`https://${link.channel==='whatsapp'?'graph.facebook.com':'graph.instagram.com'}/${version}/${target}/subscribed_apps`)
         endpoint.searchParams.set('access_token',token)

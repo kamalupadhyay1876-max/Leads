@@ -337,6 +337,7 @@ alter table automation_channel_links add column if not exists token_expires_at t
 alter table automation_channel_links add column if not exists granted_scopes text[] not null default '{}'::text[];
 alter table automation_channel_links add column if not exists provider_business_id text;
 alter table automation_channel_links add column if not exists last_error text;
+alter table automation_channel_links add column if not exists webhook_verified_at timestamptz;
 create unique index if not exists automation_channel_provider_account_idx
   on automation_channel_links(channel,provider_account_id)
   where provider_account_id is not null and status='connected';

@@ -16,28 +16,26 @@ This document records the approved product decisions and the engineering boundar
 3. Select a plan and pay using the platform's merchant UPI QR.
 4. Connect WhatsApp and Instagram using official Meta onboarding. Show each channel's eligibility, permissions, and connection state separately.
 5. Complete business profile, operating hours, services/products, prices, FAQs, tone, supported languages, and escalation contacts.
-6. Preview with test conversations; inspect citations/source snippets for answers derived from the business knowledge base.
+6. Use the non-sending reply preview against the saved business profile and approved FAQs; then send a real test inbound message to verify each provider webhook.
 7. Activate only when the channel grant, webhook subscription, messaging permissions, business profile, and test checks all pass.
 
 ## Runtime architecture
 
 - **Channel adapters:** WhatsApp Cloud API and Instagram Messaging normalize inbound events into a common message envelope. Each event is verified against the correct Meta app secret and mapped to a channel connection by provider account ID.
 - **Tenant boundary:** Resolve workspace from a server-side channel connection record, never from a customer-supplied workspace ID. All bot, conversation, message, knowledge, usage, and audit rows carry workspace IDs and enforce workspace-scoped queries.
-- **Queue:** Webhook handlers verify, deduplicate, persist, enqueue, and acknowledge quickly. Workers process messages with bounded retries, dead-letter handling, per-workspace concurrency, and provider rate limits. Do not run long AI inference inside webhook requests.
-- **Bot engine:** Deterministic business rules and approved template flows run before LLM fallback. The model receives only the selected workspace's published knowledge and policy. It must not invent prices, availability, medical/legal advice, or order status.
+- **Queue:** Webhook handlers verify, deduplicate, persist, enqueue, and acknowledge quickly. A best-effort after-response processor handles new events; a private scheduled worker retries durable PostgreSQL events with bounded attempts/backoff. Per-workspace concurrency controls, plan quotas, and provider rate-limit enforcement remain launch work.
+- **Bot engine:** Deterministic FAQ matching runs before optional OpenAI-compatible/Groq inference. The model receives only the selected workspace's business profile, instructions, and FAQ rows. It must not invent prices, availability, medical/legal advice, or order status.
 - **Human handoff:** Store takeover state per conversation. When staff take over, automated replies pause until the conversation is explicitly returned to the bot.
 - **Outbound policy:** Respect the provider's messaging windows, approved templates, opt-out requests, rate limits, and applicable law. Log outbound decisions and provider message IDs.
-- **Operations:** Provide per-workspace usage limits, message delivery/error logs, retry controls, audit events, data export/deletion, retention controls, and platform abuse suspension.
+- **Operations:** Retry controls and workspace audit foundations exist. Per-workspace usage limits, delivery receipts, export/deletion workflows, retention jobs, abuse automation, alerting, and incident response still need implementation.
 
 ## Minimum data model
 
-- `bot_templates`: versioned, reviewed templates with category, supported channels, default flows, safety rules, and required business fields.
-- `workspace_bots`: workspace, template/version, business profile, status, model policy, and published configuration.
-- `channel_connections`: workspace, channel, provider account identifiers, encrypted access grants, granted scopes, token expiry, webhook state, and revocation timestamps.
-- `conversations` and `messages`: workspace + channel connection + external conversation/message IDs, deduplication keys, delivery state, and retention metadata.
-- `knowledge_sources`: workspace-owned FAQs, catalog/service data, approved documents, and versioned publication state.
-- `bot_jobs`: idempotent queue jobs with attempt count, next retry, lease, and terminal error state.
-- `bot_audit_events`: workspace, actor/system, action, and redacted detail.
+- `lib/automation-templates.ts`: ten starter templates stored in source code; a database-backed template version/flow editor remains future work.
+- `automation_bots`, `automation_channel_links`, and `automation_knowledge`: workspace-bound assistant, channel and FAQ configuration.
+- `automation_oauth_states`: one-time, hashed, short-lived OAuth state bound to the user, workspace, bot and channel.
+- `automation_conversations` and `automation_messages`: tenant-bound inbox and message history.
+- `automation_events`: deduplicated inbound event queue with attempts, lock timestamps, retry schedule, and terminal error state.
 
 Secrets must use authenticated encryption with AAD binding workspace + channel connection + provider. Never return ciphertext or full tokens to the browser. Never reuse a global customer access token across workspaces.
 

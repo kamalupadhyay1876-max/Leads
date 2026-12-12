@@ -9,16 +9,25 @@ type Result = { ok: boolean; remaining: number; retryAfter?: number }
 
 const memory = new Map<string, { count: number; reset: number }>()
 
-const redisUrl = process.env.REDIS_URL
-const redisToken = process.env.REDIS_TOKEN
+import { getAppSecret } from '@/lib/app-secrets'
 
-export const limiterMode = () => (redisUrl ? 'redis' : 'memory')
-
-async function redis(command: string[]): Promise<number | null> {
-  if (!redisUrl) return null
+async function redisConfig() {
+  const url = await getAppSecret('REDIS_URL') ?? process.env.REDIS_URL ?? ''
+  const token = await getAppSecret('REDIS_TOKEN') ?? process.env.REDIS_TOKEN ?? ''
+  if (!url || !token) return null
   try {
-    const response = await fetch(`${redisUrl}/${command.map(encodeURIComponent).join('/')}`, {
-      headers: redisToken ? { Authorization: `Bearer ${redisToken}` } : undefined,
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.upstash.io')) return null
+    return { url: url.replace(/\\/$/, ''), token }
+  } catch { return null }
+}
+
+export const limiterMode = () => (process.env.REDIS_URL ? 'redis' : 'memory')
+
+async function redis(command: string[], config: { url: string; token: string }): Promise<number | null> {
+  try {
+    const response = await fetch(`${config.url}/${command.map(encodeURIComponent).join('/')}`, {
+      headers: { Authorization: `Bearer ${config.token}` },
       cache: 'no-store',
     })
     if (!response.ok) return null
@@ -33,10 +42,12 @@ export async function limit(key: string, max: number, windowMs: number): Promise
   const seconds = Math.ceil(windowMs / 1000)
   const bucket = `rl:${key}`
 
-  const count = await redis(['incr', bucket])
-  if (count !== null) {
-    if (count === 1) await redis(['expire', bucket, String(seconds)])
-    const ttl = await redis(['ttl', bucket])
+  const config = await redisConfig()
+  const count = config ? await redis(['incr', bucket], config) : null
+  if (config && count === null) return { ok: false, remaining: 0, retryAfter: seconds }
+  if (count !== null && config) {
+    if (count === 1) await redis(['expire', bucket, String(seconds)], config)
+    const ttl = await redis(['ttl', bucket], config)
     return { ok: count <= max, remaining: Math.max(0, max - count), retryAfter: ttl && ttl > 0 ? ttl : seconds }
   }
 

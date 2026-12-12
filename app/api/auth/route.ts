@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     const jar = await cookies()
     jar.set({ ...cookieOptions(session.expires), value: session.token })
 
-    await audit({ workspaceId: result.workspaceId, actor: body.email, action: 'auth.bootstrap_owner_created', ip })
+    await audit({ workspaceId: result.workspaceId, actor: body.email, action: 'auth.signup', ip, detail: { bootstrapOwner: true } })
     return json({ ok: true, workspaceId: result.workspaceId, role: 'owner' }, { status: 201 })
   }
 

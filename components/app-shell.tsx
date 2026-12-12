@@ -5,12 +5,12 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 const nav = [
-  { href: '/app', label: 'Inbox' },
-  { href: '/app/pipeline', label: 'Pipeline' },
-  { href: '/app/reports', label: 'Reports' },
-  { href: '/app/connectors', label: 'Connectors' },
-  { href: '/app/settings', label: 'Settings' },
-  { href: '/app/team', label: 'Team' },
+  { href: '/workspace', label: 'Inbox' },
+  { href: '/workspace/pipeline', label: 'Pipeline' },
+  { href: '/workspace/reports', label: 'Reports' },
+  { href: '/workspace/connectors', label: 'Connectors' },
+  { href: '/workspace/settings', label: 'Settings' },
+  { href: '/workspace/team', label: 'Team' },
   { href: '/billing', label: 'Billing' },
 ]
 
@@ -55,7 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav className="mt-4 flex gap-1 overflow-x-auto pb-1 lg:mt-7 lg:flex-col lg:gap-0.5 lg:overflow-visible">
           {nav.map((item) => {
-            const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href)
+            const active = item.href === '/workspace' ? pathname === '/workspace' : pathname.startsWith(item.href)
             return (
               <Link key={item.href} href={item.href}
                 className={`shrink-0 rounded-lg px-3 py-2 text-[14px] transition-colors ${active ? 'bg-accentSoft text-ink' : 'text-ink2 hover:bg-line2/60 hover:text-ink'}`}>

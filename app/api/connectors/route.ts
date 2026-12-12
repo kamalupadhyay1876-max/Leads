@@ -1,6 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
-import { CONNECTORS, missingEnv, specFor } from '@/lib/connectors'
+import { CONNECTORS, specFor } from '@/lib/connectors'
+import { getAppSecret } from '@/lib/app-secrets'
 import { newToken } from '@/lib/crypto'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json, parseBody } from '@/lib/http'
@@ -19,13 +20,14 @@ export async function GET() {
   )
 
   return json({
-    available: CONNECTORS.map((spec) => ({
-      kind: spec.kind,
-      name: spec.name,
-      blurb: spec.blurb,
-      oauth: Boolean(spec.oauth),
-      // what the customer still has to provide, named exactly
-      missing: missingEnv(spec),
+    available: await Promise.all(CONNECTORS.map(async (spec) => {
+      const required = [...(spec.oauth?.env ?? []), ...(spec.needsEnv ?? [])]
+      const missing: string[] = []
+      for (const key of required) {
+        const stored = await getAppSecret(key as Parameters<typeof getAppSecret>[0])
+        if (!stored && !process.env[key]) missing.push(key)
+      }
+      return { kind: spec.kind, name: spec.name, blurb: spec.blurb, oauth: Boolean(spec.oauth), missing }
     })),
     connected: rows.map((row) => ({
       id: row.id,
@@ -51,7 +53,12 @@ export async function POST(req: Request) {
   if (!spec) return fail(422, 'unknown_kind', 'Unknown connector type.')
 
   if (spec.oauth) {
-    const missing = missingEnv(spec)
+    const required = [...(spec.oauth.env ?? []), ...(spec.needsEnv ?? [])]
+    const missing: string[] = []
+    for (const key of required) {
+      const stored = await getAppSecret(key as Parameters<typeof getAppSecret>[0])
+      if (!stored && !process.env[key]) missing.push(key)
+    }
     if (missing.length > 0) {
       return fail(409, 'needs_credentials', `Add ${missing.join(' and ')} to the server environment, then connect again. Those are your own ${spec.oauth.provider === 'google' ? 'Google' : 'Meta'} app credentials — nobody else can issue them.`)
     }

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { audit } from '@/lib/audit'
 import { cookieOptions, createSession, destroySession, getSession } from '@/lib/auth'
-import { hashPassword, verifyPassword } from '@/lib/crypto'
+import { hashPassword, verifyPassword, timingSafeEqualStr } from '@/lib/crypto'
 import { hasDb, one, q, tx } from '@/lib/db'
 import { clientIp, fail, guard, json, notConfigured, parseBody } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
@@ -26,6 +26,10 @@ export async function POST(req: Request) {
   if (body.action !== 'logout' && !hasDb()) return notConfigured()
 
   if (body.action === 'signup') {
+    const bootstrapToken = process.env.BOOTSTRAP_TOKEN
+    if (!bootstrapToken) return fail(503, 'bootstrap_unavailable', 'Private admin setup is not enabled. Contact the instance owner.')
+    if (!timingSafeEqualStr(body.setupCode, bootstrapToken)) return fail(403, 'invalid_setup_code', 'The private setup code is incorrect.')
+
     const passwordHash = await hashPassword(body.password)
     const result = await tx(async (client) => {
       // Transaction-scoped lock makes the bootstrap check atomic across Railway replicas.

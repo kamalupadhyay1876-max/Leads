@@ -1,0 +1,74 @@
+import { cookies } from 'next/headers'
+import { audit } from '@/lib/audit'
+import { cookieOptions, createSession, destroyAllSessions } from '@/lib/auth'
+import { hashPassword, hashToken, newToken } from '@/lib/crypto'
+import { hasDb, one, q } from '@/lib/db'
+import { clientIp, fail, guard, json, notConfigured, parseBody } from '@/lib/http'
+import { canSend, sendMail } from '@/lib/mailer'
+import { limit } from '@/lib/ratelimit'
+import { z } from 'zod'
+
+export const dynamic = 'force-dynamic'
+
+const requestSchema = z.object({ action: z.literal('request'), email: z.string().trim().toLowerCase().email().max(160) })
+const completeSchema = z.object({ action: z.literal('complete'), token: z.string().trim().min(20).max(200), password: z.string().min(10, 'At least 10 characters').max(200) })
+const schema = z.discriminatedUnion('action', [requestSchema, completeSchema])
+
+export async function POST(req: Request) {
+  const blocked = guard(req)
+  if (blocked) return blocked
+
+  const ip = clientIp(req)
+  const gate = await limit(`reset:${ip}`, 5, 15 * 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many attempts. Try again in a few minutes.')
+
+  const parsed = await parseBody(req, schema)
+  if (!parsed.ok) return parsed.response
+  if (!hasDb()) return notConfigured()
+
+  if (parsed.data.action === 'request') {
+    const user = await one<{ id: string; email: string }>(`select id, email from users where lower(email) = $1 and disabled_at is null`, [parsed.data.email])
+
+    // Always the same answer, so this endpoint cannot be used to discover who has an account.
+    const generic = { ok: true, note: 'If that address has an account, a reset link is on its way.' }
+    if (!user) return json(generic)
+
+    const token = newToken()
+    await q(
+      `insert into password_resets (user_id, token_hash, expires_at, ip) values ($1,$2, now() + interval '30 minutes', $3)`,
+      [user.id, hashToken(token), ip.slice(0, 60)],
+    )
+    const base = process.env.APP_URL ?? new URL(req.url).origin
+    const link = `${base}/reset?token=${token}`
+    const sent = await sendMail({
+      to: user.email,
+      subject: 'Reset your LEads password',
+      text: `Someone asked to reset the password for this address.\n\n${link}\n\nThe link works once and expires in 30 minutes. If this was not you, ignore this email — nothing changes.`,
+    })
+    await audit({ actor: user.email, action: 'auth.login_failed', ip, detail: { resetRequested: true, sent: sent.ok } })
+
+    // If mail is not configured, the operator needs the link; the user still gets the generic answer.
+    if (!canSend()) return json({ ...generic, operatorNote: `No mail transport configured. Link: ${link}` })
+    return json(generic)
+  }
+
+  const reset = await one<{ id: string; user_id: string }>(
+    `select id, user_id from password_resets where token_hash = $1 and used_at is null and expires_at > now()`,
+    [hashToken(parsed.data.token)],
+  )
+  if (!reset) return fail(400, 'bad_token', 'That link has expired or was already used. Ask for a new one.')
+
+  const passwordHash = await hashPassword(parsed.data.password)
+  await q(`update users set password_hash = $1 where id = $2`, [passwordHash, reset.user_id])
+  await q(`update password_resets set used_at = now() where id = $1`, [reset.id])
+  // a password change kills every other session
+  await destroyAllSessions(reset.user_id)
+
+  const user = await one<{ id: string; email: string }>(`select id, email from users where id = $1`, [reset.user_id])
+  const session = await createSession(reset.user_id, { ip, userAgent: req.headers.get('user-agent') ?? '' })
+  const jar = await cookies()
+  jar.set({ ...cookieOptions(session.expires), value: session.token })
+
+  await audit({ actor: user?.email ?? 'unknown', action: 'auth.login', ip, detail: { passwordReset: true } })
+  return json({ ok: true, note: 'Password changed. Every other session was signed out.' })
+}

@@ -234,6 +234,7 @@ create index if not exists pending_signup_expiry_idx on pending_business_signups
 create table if not exists workspace_integration_secrets (
  id uuid primary key default gen_random_uuid(),
  workspace_id uuid not null references workspaces(id) on delete cascade,
+ connector_id uuid not null references connectors(id) on delete cascade,
  provider text not null check (provider in ('google','meta','whatsapp','webhook','custom')),
  label text not null,
  secret_sealed text not null,
@@ -255,3 +256,6 @@ alter table pending_business_signups enable row level security;
 alter table workspace_integration_secrets enable row level security;
 alter table workspace_settings enable row level security;
 revoke all privileges on pending_business_signups,workspace_integration_secrets,workspace_settings from anon,authenticated;
+
+alter table workspace_integration_secrets add column if not exists connector_id uuid references connectors(id) on delete cascade;
+create index if not exists workspace_integration_secrets_connector_idx on workspace_integration_secrets(workspace_id,connector_id) where revoked_at is null;

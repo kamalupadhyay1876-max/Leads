@@ -7,7 +7,7 @@ export const dynamic='force-dynamic'
 export async function GET(_req:Request,{params}:{params:Promise<{id:string}>}) {
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
  const {id}=await params
- const rows=await q('select id,label,secret_hint,created_at,updated_at from workspace_integration_secrets where workspace_id=$1 and revoked_at is null and id=$2',[s.workspaceId,id])
+ const rows=await q('select id,label,secret_hint,created_at,updated_at from workspace_integration_secrets where workspace_id=$1 and revoked_at is null and connector_id=$2',[s.workspaceId,id])
  return json({secrets:rows})
 }
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}) {
@@ -21,7 +21,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}) {
  if(!connector) return fail(404,'connector_not_found','Integration not found in this workspace.')
  const envelope=seal(b.secret,`workspace-integration|${s.workspaceId}|${id}|${b.provider}`)
  const hint='••••'+b.secret.slice(-4)
- const saved=await one('insert into workspace_integration_secrets(workspace_id,provider,label,secret_sealed,secret_hint,created_by) values($1,$2,$3,$4,$5,$6) returning id',[s.workspaceId,b.provider,b.label.trim(),envelope,hint,s.userId])
+ const saved=await one('insert into workspace_integration_secrets(workspace_id,connector_id,provider,label,secret_sealed,secret_hint,created_by) values($1,$2,$3,$4,$5,$6,$7) returning id',[s.workspaceId,id,b.provider,b.label.trim(),envelope,hint,s.userId])
  return json({ok:true,id:saved?.id,hint},{status:201})
 }
 export async function DELETE(req:Request,{params}:{params:Promise<{id:string}>}) {
@@ -31,7 +31,7 @@ export async function DELETE(req:Request,{params}:{params:Promise<{id:string}>})
  const {id}=await params
  const secretId=new URL(req.url).searchParams.get('secretId')
  if(!secretId) return fail(422,'secret_required','Secret ID required.')
- const removed=await one('update workspace_integration_secrets set revoked_at=now() where id=$1 and workspace_id=$2 and revoked_at is null returning id',[secretId,s.workspaceId])
+ const removed=await one('update workspace_integration_secrets set revoked_at=now() where id=$1 and workspace_id=$2 and connector_id=$3 and revoked_at is null returning id',[secretId,s.workspaceId,id])
  if(!removed) return fail(404,'not_found','Secret not found.')
  return json({ok:true})
 }

@@ -40,7 +40,7 @@ function faqAnswer(question: string, entries: Array<{ question: string; answer: 
   return best && best.score >= 0.55 ? best.answer : null
 }
 
-async function generateReply(config: RuntimeConfig, message: string, faqs: Array<{ question: string; answer: string }>) {
+async function generateReply(config: Pick<RuntimeConfig, 'name' | 'instructions' | 'business_profile'>, message: string, faqs: Array<{ question: string; answer: string }>) {
   const exact = faqAnswer(message, faqs)
   if (exact) return { text: exact, needsHuman: false }
   const apiKey = process.env.AI_API_KEY || process.env.GROQ_API_KEY
@@ -215,4 +215,17 @@ export async function processAutomationBatch(limit = 10) {
   )
   const results = await Promise.allSettled(ids.map((item) => processAutomationEvent(item.id)))
   return { claimed: ids.length, succeeded: results.filter((item) => item.status === 'fulfilled').length, failed: results.filter((item) => item.status === 'rejected').length }
+}
+
+export async function previewAutomationReply(workspaceId:string,botId:string,message:string){
+  const bot=await one<{name:string;instructions:string;business_profile:Record<string,unknown>}>(
+    'select name,instructions,business_profile from automation_bots where id=$1 and workspace_id=$2',
+    [botId,workspaceId],
+  )
+  if(!bot)return null
+  const faqs=await q<{question:string;answer:string}>(
+    'select question,answer from automation_knowledge where workspace_id=$1 and bot_id=$2 order by created_at desc limit 100',
+    [workspaceId,botId],
+  )
+  return generateReply(bot,message,faqs)
 }

@@ -100,6 +100,9 @@ for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys'
   ok(`${path} refuses an anonymous read`, response.status === 401, String(response.status))
 }
 
+const automationPreviewGuard = await call('/api/automations/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+ok('assistant preview requires a workspace session', automationPreviewGuard.status === 401, String(automationPreviewGuard.status))
+
 const metaConnectGuard = await call('/api/automations/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
 ok('Meta channel connection requires a workspace session', metaConnectGuard.status === 401, String(metaConnectGuard.status))
 

@@ -37,7 +37,7 @@ export async function POST(req:Request){
      values($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`,
     [session.workspaceId,botId,link.id,channel,hashToken(state),session.userId],
   )
-  if(channel==='whatsapp')return json({channel,appId,configId:process.env.META_WHATSAPP_CONFIG_ID,state,redirectUri})
+  if(channel==='whatsapp')return json({channel,appId,configId:process.env.META_WHATSAPP_CONFIG_ID,state,redirectUri,solutionId:process.env.META_WHATSAPP_SOLUTION_ID||null})
   const params=new URLSearchParams({
     client_id:appId,
     redirect_uri:redirectUri,

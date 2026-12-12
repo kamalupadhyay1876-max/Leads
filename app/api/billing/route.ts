@@ -19,7 +19,7 @@ export async function POST(req:Request) {
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
  if(!['owner','admin'].includes(s.role)) return fail(403,'forbidden','Workspace owner or admin required.')
  const b=await req.json().catch(()=>null) as {planCode?:string;upiReference?:string;payerName?:string}|null
- if(!b || typeof b.planCode !== 'string' || !(b.planCode in PLANS) || !b.upiReference?.trim() || b.upiReference.trim().length<6 || b.upiReference.length>80 || !b.payerName?.trim() || b.payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
+ if(!b || typeof b.planCode !== 'string' || !Object.prototype.hasOwnProperty.call(PLANS,b.planCode) || typeof b.upiReference !== 'string' || b.upiReference.trim().length<6 || b.upiReference.length>80 || typeof b.payerName !== 'string' || !b.payerName.trim() || b.payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
  try {
   const result=await tx(async c=>{
    // Serialize submissions per workspace: parallel requests cannot create

@@ -8,7 +8,7 @@ const PLANS:Record<string,number>={starter:49900,growth:149900,business:399900}
 export async function GET() {
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
  const [settings,subscription,requests]=await Promise.all([
-  one('select upi_id,payee_name,instructions from platform_billing_settings where id=true'),
+  one('select upi_id,payee_name,instructions,upi_qr_data_url from platform_billing_settings where id=true'),
   one('select plan_code,status,billing_cycle,amount_paise,current_period_end from subscriptions where workspace_id=$1',[s.workspaceId]),
   q('select id,plan_code,amount_paise,upi_reference,status,created_at,review_note from payment_requests where workspace_id=$1 order by created_at desc limit 20',[s.workspaceId])
  ])

@@ -20,7 +20,9 @@ async function ensureTable() {
         secret_sealed text not null,
         secret_hint text not null default '',
         updated_at timestamptz not null default now()
-      )
+      );
+      alter table app_secrets enable row level security;
+      revoke all privileges on table app_secrets from anon, authenticated;
     `).then(() => undefined).catch((error) => {
       g.__leadsAppSecretsTable = undefined
       throw error

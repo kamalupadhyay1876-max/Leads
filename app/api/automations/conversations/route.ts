@@ -86,6 +86,8 @@ export async function POST(req: Request) {
     [parsed.data.conversationId,session.workspaceId],
   )
   if(!row)return fail(404,'conversation_not_found','Connected conversation not found.')
+  if(row.status==='opted_out')return fail(409,'conversation_opted_out','This customer opted out of automated messages. Do not send a manual reply unless the customer clearly opts back in.')
+  if(row.status==='closed')return fail(409,'conversation_closed','Reopen this conversation before sending a reply.')
   if(!row.last_user_message_at || Date.now()-new Date(row.last_user_message_at).getTime()>24*60*60*1000) {
     return fail(409,'reply_window_closed','The 24-hour reply window has closed. Use an approved provider template where permitted.')
   }

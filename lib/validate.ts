@@ -6,6 +6,7 @@ export const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,40}$/, '
 
 export const signupSchema = z.object({
   action: z.literal('signup'),
+  setupCode: z.string().min(32, 'Private setup code required').max(200),
   name: z.string().trim().min(1, 'Your name').max(80),
   email,
   password,

@@ -328,3 +328,81 @@ alter table automation_knowledge enable row level security;
 alter table automation_channel_links enable row level security;
 alter table automation_events enable row level security;
 revoke all privileges on automation_bots,automation_knowledge,automation_channel_links,automation_events from anon,authenticated;
+
+
+-- Official Meta channel grants, one-time OAuth state, durable conversation history,
+-- and retryable webhook event processing. Additive/idempotent only.
+alter table automation_channel_links add column if not exists access_token_sealed text;
+alter table automation_channel_links add column if not exists token_expires_at timestamptz;
+alter table automation_channel_links add column if not exists granted_scopes text[] not null default '{}'::text[];
+alter table automation_channel_links add column if not exists provider_business_id text;
+alter table automation_channel_links add column if not exists last_error text;
+create unique index if not exists automation_channel_provider_account_idx
+  on automation_channel_links(channel,provider_account_id)
+  where provider_account_id is not null and status='connected';
+create unique index if not exists automation_channel_link_id_workspace_idx
+  on automation_channel_links(id,workspace_id);
+
+create table if not exists automation_oauth_states (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  bot_id uuid not null,
+  channel_link_id uuid not null,
+  channel text not null check (channel in ('whatsapp','instagram')),
+  state_hash text not null unique,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade,
+  foreign key(channel_link_id,workspace_id) references automation_channel_links(id,workspace_id) on delete cascade
+);
+create index if not exists automation_oauth_states_expiry_idx on automation_oauth_states(expires_at) where used_at is null;
+
+create table if not exists automation_conversations (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  bot_id uuid not null,
+  channel_link_id uuid not null,
+  channel text not null check (channel in ('whatsapp','instagram')),
+  external_user_id text not null,
+  status text not null default 'open' check (status in ('open','human','opted_out','closed')),
+  last_user_message_at timestamptz,
+  last_message_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(id,workspace_id),
+  unique(workspace_id,channel_link_id,external_user_id),
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade,
+  foreign key(channel_link_id,workspace_id) references automation_channel_links(id,workspace_id) on delete cascade
+);
+create index if not exists automation_conversations_workspace_idx on automation_conversations(workspace_id,updated_at desc);
+
+create table if not exists automation_messages (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces(id) on delete cascade,
+  conversation_id uuid not null,
+  direction text not null check (direction in ('inbound','outbound')),
+  body text not null default '',
+  external_message_id text,
+  delivery_status text not null default 'received' check (delivery_status in ('received','queued','sent','failed')),
+  created_at timestamptz not null default now(),
+  foreign key(conversation_id,workspace_id) references automation_conversations(id,workspace_id) on delete cascade
+);
+create unique index if not exists automation_messages_external_unique
+  on automation_messages(workspace_id,external_message_id)
+  where external_message_id is not null;
+create index if not exists automation_messages_conversation_idx on automation_messages(workspace_id,conversation_id,created_at);
+
+alter table automation_events add column if not exists attempt_count integer not null default 0;
+alter table automation_events add column if not exists locked_at timestamptz;
+alter table automation_events add column if not exists next_attempt_at timestamptz not null default now();
+alter table automation_events add column if not exists last_error text;
+create index if not exists automation_events_retry_idx
+  on automation_events(next_attempt_at,created_at)
+  where processing_status in ('received','queued');
+
+alter table automation_oauth_states enable row level security;
+alter table automation_conversations enable row level security;
+alter table automation_messages enable row level security;
+revoke all privileges on automation_oauth_states,automation_conversations,automation_messages from anon,authenticated;

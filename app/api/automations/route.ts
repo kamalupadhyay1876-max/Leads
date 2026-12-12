@@ -71,7 +71,6 @@ export async function PATCH(req:Request) {
   const current=await one<{id:string;status:string}>(`select id,status from automation_bots where id=$1 and workspace_id=$2`,[botId,session.workspaceId])
   if(!current) return fail(404,'bot_not_found','Automation not found in this workspace.')
   if(status==='active') {
-    const ready=await one<{count:number}>(`select count(*)::int as count from automation_channel_links where workspace_id=$1 and bot_id=$2 and status='connected'`,[session.workspaceId,botId])
     return fail(409,'activation_blocked','Live activation is disabled until official channel authorization, message processing, AI provider setup and delivery-policy checks are implemented and verified.')
   }
   const updated=await one(`update automation_bots set name=coalesce($3,name),instructions=coalesce($4,instructions),

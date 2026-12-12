@@ -68,10 +68,28 @@ export async function PATCH(req:Request) {
   const parsed=await parseBody(req,updateSchema)
   if(!parsed.ok) return parsed.response
   const {botId,name,instructions,businessProfile,status}=parsed.data
-  const current=await one<{id:string;status:string}>(`select id,status from automation_bots where id=$1 and workspace_id=$2`,[botId,session.workspaceId])
+  const current=await one<{id:string;status:string;channels:string[];business_profile:Record<string,unknown>;instructions:string}>(`select id,status,channels,business_profile,instructions from automation_bots where id=$1 and workspace_id=$2`,[botId,session.workspaceId])
   if(!current) return fail(404,'bot_not_found','Automation not found in this workspace.')
   if(status==='active') {
-    return fail(409,'activation_blocked','Live activation is disabled until official channel authorization, message processing, AI provider setup and delivery-policy checks are implemented and verified.')
+    const effectiveProfile=businessProfile??current.business_profile??{}
+    const businessName=typeof effectiveProfile.businessName==='string'?effectiveProfile.businessName.trim():''
+    if(businessName.length<2)return fail(409,'business_profile_incomplete','Add the verified business name before activation.')
+    const approved=await one<{count:number}>(
+      `select count(*)::int as count from automation_knowledge where workspace_id=$1 and bot_id=$2 and answer not ilike 'Please add%'`,
+      [session.workspaceId,botId],
+    )
+    if(Number(approved?.count??0)<1)return fail(409,'verified_knowledge_required','Add at least one approved FAQ answer before activation.')
+    if(!(process.env.META_WEBHOOK_VERIFY_TOKEN&&(process.env.META_APP_SECRET||process.env.META_IG_APP_SECRET)))return fail(409,'meta_webhook_not_configured','The platform owner must configure the Meta webhook verify token and app secret.')
+    const links=await q<{channel:string;status:string;access_token_sealed:string|null;token_expires_at:string|null;webhook_verified_at:string|null}>(
+      `select channel,status,access_token_sealed,token_expires_at,webhook_verified_at from automation_channel_links where workspace_id=$1 and bot_id=$2`,
+      [session.workspaceId,botId],
+    )
+    const required=current.channels??[]
+    const ready=required.length>0&&required.every(channel=>{
+      const link=links.find(item=>item.channel===channel)
+      return Boolean(link&&link.status==='connected'&&link.access_token_sealed&&(!link.token_expires_at||new Date(link.token_expires_at).getTime()>Date.now())&&link.webhook_verified_at)
+    })
+    if(!ready)return fail(409,'channel_activation_checks_failed','Every selected channel must be connected, have a valid token, and receive a verified test webhook before activation.')
   }
   const updated=await one(`update automation_bots set name=coalesce($3,name),instructions=coalesce($4,instructions),
     business_profile=coalesce($5::jsonb,business_profile),status=coalesce($6,status),updated_at=now()

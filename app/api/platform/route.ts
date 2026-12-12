@@ -26,7 +26,7 @@ export async function PATCH(req: Request) {
     const upiId = body.upiId?.trim() ?? ''
     const payeeName = body.payeeName?.trim() ?? ''
     const instructions = body.instructions?.trim().slice(0,1000) ?? ''
-    if (upiId.length > 120 || payeeName.length > 120 || !instructions) return fail(422,'invalid_billing_settings','Provide valid UPI ID, payee name and instructions.')
+    if ((upiId && !/^[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) || upiId.length > 120 || payeeName.length > 120 || !instructions) return fail(422,'invalid_billing_settings','Provide a valid UPI ID, payee name and instructions.')
     await q('update platform_billing_settings set upi_id=$1,payee_name=$2,instructions=$3,updated_at=now() where id=true',[upiId || null,payeeName || null,instructions])
     await q('insert into platform_audit_log(actor_user_id,action,target_type,detail) values($1,\'billing.settings_updated\',\'platform_billing\',$2)',[admin.userId,JSON.stringify({upiConfigured:Boolean(upiId),payeeConfigured:Boolean(payeeName),ip:clientIp(req)})])
     return json({ok:true})

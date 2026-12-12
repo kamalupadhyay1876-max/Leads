@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 
 export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const router = useRouter()
-  const [form, setForm] = useState({ name: '', email: '', password: '', workspace: '', slug: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', workspace: '', slug: '', setupCode: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,7 +17,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     event.preventDefault()
     setErrors({}); setMessage(''); setBusy(true)
     const payload = mode === 'signup'
-      ? { action: 'signup', name: form.name, email: form.email, password: form.password, workspace: form.workspace || form.name, slug: form.slug || slugify(form.workspace || form.name) }
+      ? { action: 'signup', setupCode: form.setupCode, name: form.name, email: form.email, password: form.password, workspace: form.workspace || form.name, slug: form.slug || slugify(form.workspace || form.name) }
       : { action: 'login', email: form.email, password: form.password }
     const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     const data = await response.json().catch(() => ({}))
@@ -33,6 +33,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <div className="mt-7 space-y-4">
         {mode === 'signup' && (
           <>
+            <Field label="Private setup code" type="password" value={form.setupCode} onChange={(value) => setForm({ ...form, setupCode: value })} error={errors.setupCode} autoComplete="off" hint="One-time code provided by the instance owner" />
             <Field label="Your name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} error={errors.name} autoComplete="name" />
             <Field label="Business name" value={form.workspace} onChange={(value) => setForm({ ...form, workspace: value, slug: slugify(value) })} error={errors.workspace} placeholder="Sharma Interiors" />
             <Field label="Workspace address" value={form.slug} onChange={(value) => setForm({ ...form, slug: slugify(value) })} error={errors.slug} placeholder="sharma-interiors" hint="Lowercase letters, numbers and dashes" />

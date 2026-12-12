@@ -20,7 +20,16 @@ export async function PATCH(req: Request) {
   if (blocked) return blocked
   const admin = await getPlatformAdmin()
   if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Only a Super Admin can change platform state.')
-  const body = await req.json().catch(() => null) as { action?: string; workspaceId?: string; status?: string; reason?: string } | null
+  const body = await req.json().catch(() => null) as { action?: string; workspaceId?: string; status?: string; reason?: string; upiId?: string; payeeName?: string; instructions?: string } | null
+  if (body?.action === 'billing_settings') {
+    const upiId = body.upiId?.trim() ?? ''
+    const payeeName = body.payeeName?.trim() ?? ''
+    const instructions = body.instructions?.trim().slice(0,1000) ?? ''
+    if (upiId.length > 120 || payeeName.length > 120 || !instructions) return fail(422,'invalid_billing_settings','Provide valid UPI ID, payee name and instructions.')
+    await q('update platform_billing_settings set upi_id=$1,payee_name=$2,instructions=$3,updated_at=now() where id=true',[upiId || null,payeeName || null,instructions])
+    await q('insert into platform_audit_log(actor_user_id,action,target_type,detail) values($1,\'billing.settings_updated\',\'platform_billing\',$2)',[admin.userId,JSON.stringify({upiConfigured:Boolean(upiId),payeeConfigured:Boolean(payeeName),ip:clientIp(req)})])
+    return json({ok:true})
+  }
   if (!body || body.action !== 'workspace_status' || !body.workspaceId || !['active','suspended','closed'].includes(body.status ?? '')) return fail(422, 'invalid_action', 'Provide workspaceId and a valid workspace status.')
   const row = await one('update workspaces set status=$2,suspended_at=case when $2=\'suspended\' then now() else null end,suspended_reason=case when $2=\'suspended\' then left(coalesce($3,\'\'),500) else null end where id=$1 returning id', [body.workspaceId, body.status, body.reason ?? ''])
   if (!row) return fail(404, 'workspace_not_found', 'Workspace not found.')

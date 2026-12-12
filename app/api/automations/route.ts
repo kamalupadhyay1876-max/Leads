@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 const createSchema = z.object({
   name: z.string().trim().min(2).max(80),
   templateCode: z.string().min(2).max(40),
-  channels: z.array(z.enum(['whatsapp','instagram'])).min(1).max(2).default(['whatsapp','instagram']),
+  channels: z.array(z.enum(['whatsapp','instagram'])).min(1).max(2).refine((items)=>new Set(items).size===items.length,'Channels must be unique.').default(['whatsapp','instagram']),
 })
 const updateSchema = z.object({
   botId: z.string().uuid(),

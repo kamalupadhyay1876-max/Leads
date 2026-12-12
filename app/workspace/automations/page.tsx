@@ -1,0 +1,98 @@
+'use client'
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { PageHead } from '@/components/app-shell'
+
+type Template={code:string;name:string;category:string;description:string;welcome:string;instructions:string;starterFaqs:{question:string;answer:string}[]}
+type Bot={id:string;name:string;template_code:string;channels:string[];business_profile:Record<string,string>;instructions:string;status:string;knowledgeCount:number;channels?:{channel:string;status:string}[]}
+type Knowledge={id:string;question:string;answer:string}
+
+export default function AutomationsPage(){
+  const [templates,setTemplates]=useState<Template[]>([])
+  const [bots,setBots]=useState<Bot[]>([])
+  const [selected,setSelected]=useState('')
+  const [name,setName]=useState('')
+  const [templateCode,setTemplateCode]=useState('restaurant')
+  const [channels,setChannels]=useState<string[]>(['whatsapp','instagram'])
+  const [knowledge,setKnowledge]=useState<Knowledge[]>([])
+  const [question,setQuestion]=useState('')
+  const [answer,setAnswer]=useState('')
+  const [profile,setProfile]=useState<Record<string,string>>({})
+  const [instructions,setInstructions]=useState('')
+  const [notice,setNotice]=useState('')
+  const [busy,setBusy]=useState(false)
+
+  const active=useMemo(()=>bots.find(b=>b.id===selected)??null,[bots,selected])
+  async function load(){
+    const r=await fetch('/api/automations')
+    const d=await r.json().catch(()=>({}))
+    if(!r.ok){setNotice(d?.error?.message||'Could not load automations.');return}
+    setTemplates(d.templates||[]);setBots(d.bots||[])
+    if(!selected&&d.bots?.length)setSelected(d.bots[0].id)
+  }
+  async function loadKnowledge(botId:string){
+    const r=await fetch('/api/automations/knowledge?botId='+encodeURIComponent(botId))
+    const d=await r.json().catch(()=>({}))
+    if(r.ok)setKnowledge(d.items||[])
+  }
+  useEffect(()=>{load()},[])
+  useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id)}else setKnowledge([])},[selected])
+  async function createBot(e:FormEvent){
+    e.preventDefault();setBusy(true);setNotice('')
+    const r=await fetch('/api/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,templateCode,channels})})
+    const d=await r.json().catch(()=>({}));setBusy(false)
+    if(!r.ok){setNotice(d?.error?.message||'Could not create bot.');return}
+    setName('');await load();setSelected(d.bot.id);setNotice('Draft created. Add verified business details and FAQs before connecting channels.')
+  }
+  async function saveBot(e:FormEvent){
+    e.preventDefault();if(!active)return;setBusy(true);setNotice('')
+    const r=await fetch('/api/automations',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({botId:active.id,instructions,businessProfile:profile})})
+    const d=await r.json().catch(()=>({}));setBusy(false)
+    if(!r.ok){setNotice(d?.error?.message||'Could not save changes.');return}
+    setNotice('Bot instructions and business profile saved.');await load()
+  }
+  async function addKnowledge(e:FormEvent){
+    e.preventDefault();if(!active)return;setBusy(true)
+    const r=await fetch('/api/automations/knowledge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({botId:active.id,question,answer})})
+    const d=await r.json().catch(()=>({}));setBusy(false)
+    if(!r.ok){setNotice(d?.error?.message||'Could not save FAQ.');return}
+    setQuestion('');setAnswer('');setNotice('Knowledge entry saved.');await loadKnowledge(active.id);await load()
+  }
+  async function removeKnowledge(item:Knowledge){
+    if(!active)return
+    const r=await fetch('/api/automations/knowledge?botId='+encodeURIComponent(active.id)+'&id='+encodeURIComponent(item.id),{method:'DELETE'})
+    if(!r.ok){setNotice('Could not remove this entry.');return}
+    await loadKnowledge(active.id);await load()
+  }
+  const selectedTemplate=templates.find(t=>t.code===templateCode)
+  return <div className="space-y-7">
+    <PageHead title="AI Automations" blurb="Build a business-specific assistant for WhatsApp and Instagram. Draft setup and knowledge storage are available; live messaging is intentionally gated until provider and runtime checks are complete." />
+    <section className="rounded-2xl border border-line p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Create a business assistant</h2><p className="mt-1 text-sm text-ink2">Choose a ready-made business workflow, then add your verified details.</p></div><span className="rounded-full bg-accentSoft px-3 py-1 text-xs text-ink2">Draft mode</span></div>
+      <form onSubmit={createBot} className="mt-5 grid gap-3 md:grid-cols-2">
+        <label className="grid gap-1 text-sm">Assistant name<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Front Desk Assistant" className="rounded-xl border border-line bg-surface px-3 py-3"/></label>
+        <label className="grid gap-1 text-sm">Business template<select value={templateCode} onChange={e=>setTemplateCode(e.target.value)} className="rounded-xl border border-line bg-surface px-3 py-3">{templates.map(t=><option key={t.code} value={t.code}>{t.name}</option>)}</select></label>
+        <div className="md:col-span-2 rounded-xl bg-surface2 p-3"><p className="text-sm font-medium">{selectedTemplate?.category} · {selectedTemplate?.name}</p><p className="mt-1 text-sm text-ink2">{selectedTemplate?.description}</p></div>
+        <fieldset className="md:col-span-2"><legend className="mb-2 text-sm font-medium">Channels to prepare</legend><div className="flex flex-wrap gap-4 text-sm">{['whatsapp','instagram'].map(ch=><label key={ch} className="flex items-center gap-2 capitalize"><input type="checkbox" checked={channels.includes(ch)} onChange={e=>setChannels(old=>e.target.checked?[...old,ch]:old.filter(x=>x!==ch))}/>{ch}</label>)}</div></fieldset>
+        <button disabled={busy||!name.trim()||channels.length===0} className="rounded-xl bg-accent px-4 py-3 text-sm font-medium text-white disabled:opacity-50 md:col-span-2">{busy?'Creating…':'Create draft assistant'}</button>
+      </form>
+    </section>
+    {bots.length>0&&<section className="grid gap-5 lg:grid-cols-[260px_1fr]">
+      <aside className="rounded-2xl border border-line p-3"><h2 className="px-2 py-2 text-sm font-semibold">Your assistants</h2>{bots.map(bot=><button key={bot.id} onClick={()=>setSelected(bot.id)} className={'mt-1 w-full rounded-xl p-3 text-left '+(selected===bot.id?'bg-accentSoft':'hover:bg-surface2')}><span className="block text-sm font-medium">{bot.name}</span><span className="mt-1 block text-xs capitalize text-ink3">{bot.template_code.replace('-',' ')} · {bot.status}</span></button>)}</aside>
+      {active&&<div className="space-y-5">
+        <section className="rounded-2xl border border-line p-5"><div className="flex flex-wrap justify-between gap-2"><div><h2 className="text-lg font-semibold">{active.name}</h2><p className="mt-1 text-xs text-ink3">Status: {active.status} · {active.knowledgeCount} knowledge entries</p></div><span className="h-fit rounded-full bg-surface2 px-3 py-1 text-xs">Not live</span></div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">{(active.channels||[]).map(ch=><div key={ch.channel} className="rounded-xl border border-line p-3"><p className="text-sm font-medium capitalize">{ch.channel}</p><p className="mt-1 text-xs capitalize text-ink3">{ch.status.replace('_',' ')}</p></div>)}</div>
+          <p className="mt-3 text-xs leading-relaxed text-ink3">Both channels are selected as requested. Meta authorization, webhook verification, AI runtime, message queues and policy checks are separate launch gates; this draft cannot send or receive live messages yet.</p>
+        </section>
+        <form onSubmit={saveBot} className="rounded-2xl border border-line p-5"><h3 className="font-semibold">Business information</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {[['businessName','Business name'],['phone','Business phone'],['address','Address'],['website','Website'],['hours','Opening hours'],['serviceArea','Service area']].map(([key,label])=><label key={key} className="grid gap-1 text-sm">{label}<input value={profile[key]||''} onChange={e=>setProfile(p=>({...p,[key]:e.target.value}))} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label>)}
+        </div><label className="mt-4 grid gap-1 text-sm">Assistant rules and tone<textarea rows={5} maxLength={6000} value={instructions} onChange={e=>setInstructions(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-3"/></label><button disabled={busy} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-50">{busy?'Saving…':'Save business profile'}</button></form>
+        <section className="rounded-2xl border border-line p-5"><h3 className="font-semibold">Business knowledge / FAQs</h3><p className="mt-1 text-sm text-ink2">Only enter information the business has verified. Starter entries from the template are placeholders until you replace their answers.</p><form onSubmit={addKnowledge} className="mt-4 grid gap-3"><label className="grid gap-1 text-sm">Customer question<input required maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><label className="grid gap-1 text-sm">Approved answer<textarea required maxLength={4000} rows={3} value={answer} onChange={e=>setAnswer(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><button disabled={busy} className="w-fit rounded-xl border border-line px-4 py-2.5 text-sm disabled:opacity-50">Add knowledge entry</button></form>
+          <div className="mt-5 divide-y divide-line">{knowledge.map(item=><div key={item.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium">{item.question}</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink2">{item.answer}</p></div><button onClick={()=>removeKnowledge(item)} className="shrink-0 text-xs text-danger">Remove</button></div>)}</div>
+        </section>
+      </div>}
+    </section>}
+    {bots.length===0&&<div className="rounded-2xl border border-dashed border-line p-8 text-center"><p className="font-medium">No assistants yet</p><p className="mt-1 text-sm text-ink2">Create your first business assistant above.</p></div>}
+    {notice&&<p role="status" className="rounded-xl bg-surface2 p-3 text-sm text-ink2">{notice}</p>}
+  </div>
+}

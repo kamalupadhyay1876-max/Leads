@@ -20,12 +20,22 @@ export async function POST(req:Request) {
  if(!['owner','admin'].includes(s.role)) return fail(403,'forbidden','Workspace owner or admin required.')
  const b=await req.json().catch(()=>null) as {planCode?:string;upiReference?:string;payerName?:string}|null
  if(!b || typeof b.planCode !== 'string' || !(b.planCode in PLANS) || !b.upiReference?.trim() || b.upiReference.trim().length<6 || b.upiReference.length>80 || !b.payerName?.trim() || b.payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
- const pending=await one('select id from payment_requests where workspace_id=$1 and status=\'pending\'',[s.workspaceId])
- if(pending) return fail(409,'payment_pending','A payment request is already awaiting review.')
  try {
-  const created=await one('insert into payment_requests(workspace_id,plan_code,amount_paise,upi_reference,payer_name) values($1,$2,$3,$4,$5) returning id',[s.workspaceId,b.planCode,PLANS[b.planCode],b.upiReference.trim(),b.payerName.trim()])
-  return json({ok:true,id:created?.id},{status:201})
- } catch { return fail(409,'reference_used','This UPI reference has already been submitted.') }
+  const result=await tx(async c=>{
+   // Serialize submissions per workspace: parallel requests cannot create
+   // multiple pending reviews even when customers submit different UTRs.
+   await c.query('select id from workspaces where id=$1 for update',[s.workspaceId])
+   const pending=await c.query("select id from payment_requests where workspace_id=$1 and status='pending' limit 1",[s.workspaceId])
+   if(pending.rows.length) return {kind:'pending' as const}
+   const created=await c.query('insert into payment_requests(workspace_id,plan_code,amount_paise,upi_reference,payer_name) values($1,$2,$3,$4,$5) returning id',[s.workspaceId,b.planCode,PLANS[b.planCode],b.upiReference.trim(),b.payerName.trim()])
+   return {kind:'created' as const,id:(created.rows[0] as {id:string}).id}
+  })
+  if(result.kind==='pending') return fail(409,'payment_pending','A payment request is already awaiting review.')
+  return json({ok:true,id:result.id},{status:201})
+ } catch(error) {
+  if(typeof error==='object' && error!==null && 'code' in error && (error as {code?:string}).code==='23505') return fail(409,'reference_used','This UPI reference has already been submitted.')
+  throw error
+ }
 }
 export async function PATCH(req:Request) {
  const blocked=guard(req); if(blocked) return blocked

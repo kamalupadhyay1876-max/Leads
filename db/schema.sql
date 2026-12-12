@@ -203,6 +203,7 @@ create table if not exists subscriptions (id uuid primary key default gen_random
 create table if not exists payment_requests (id uuid primary key default gen_random_uuid(), workspace_id uuid not null references workspaces(id) on delete cascade, plan_code text not null check (plan_code in ('starter','growth','business')), amount_paise bigint not null check (amount_paise > 0), upi_reference text not null, payer_name text not null, status text not null default 'pending' check (status in ('pending','approved','rejected')), reviewed_by uuid references users(id) on delete set null, reviewed_at timestamptz, review_note text, created_at timestamptz not null default now());
 create unique index if not exists payment_requests_reference_unique on payment_requests (lower(upi_reference));
 create index if not exists payment_requests_workspace_idx on payment_requests (workspace_id, created_at desc);
+create unique index if not exists payment_requests_one_pending_per_workspace on payment_requests(workspace_id) where status='pending';
 create table if not exists platform_billing_settings (id boolean primary key default true check (id), upi_id text, payee_name text, instructions text not null default 'Pay using your UPI app, then submit the UTR/reference. Access is activated only after manual verification.', updated_at timestamptz not null default now());
 insert into platform_billing_settings (id) values (true) on conflict (id) do nothing;
 create table if not exists platform_audit_log (id bigserial primary key, actor_user_id uuid references users(id) on delete set null, action text not null, target_type text not null, target_id text, detail jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
@@ -275,24 +276,26 @@ create table if not exists automation_bots (
   status text not null default 'draft' check (status in ('draft','testing','active','paused')),
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique(id,workspace_id)
 );
 create index if not exists automation_bots_workspace_idx on automation_bots(workspace_id,created_at desc);
 
 create table if not exists automation_knowledge (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null references automation_bots(id) on delete cascade,
+  bot_id uuid not null,
   question text not null check (char_length(question) between 2 and 500),
   answer text not null check (char_length(answer) between 2 and 4000),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
 );
 create index if not exists automation_knowledge_bot_idx on automation_knowledge(workspace_id,bot_id,created_at desc);
 
 create table if not exists automation_channel_links (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null references automation_bots(id) on delete cascade,
+  bot_id uuid not null,
   channel text not null check (channel in ('whatsapp','instagram')),
   connector_id uuid references connectors(id) on delete set null,
   status text not null default 'not_connected' check (status in ('not_connected','pending','connected','needs_reauth','disconnected')),
@@ -301,7 +304,8 @@ create table if not exists automation_channel_links (
   connected_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(bot_id,channel)
+  unique(bot_id,channel),
+  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
 );
 create index if not exists automation_channel_links_workspace_idx on automation_channel_links(workspace_id,channel,status);
 

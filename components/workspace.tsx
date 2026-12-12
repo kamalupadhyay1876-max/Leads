@@ -168,6 +168,10 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
             ))}
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, email or phone"
               className="ml-auto w-64 rounded-xl border border-line bg-surface px-3 py-1.5 text-[13px] outline-none focus:border-accent" />
+            <button type="button" onClick={exportCsv} disabled={total === 0}
+              className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-ink disabled:cursor-not-allowed disabled:opacity-40">
+              Export CSV
+            </button>
           </div>
 
           <div className="mt-4 space-y-2 sm:hidden">

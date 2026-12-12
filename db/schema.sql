@@ -184,6 +184,6 @@ create index if not exists oauth_connections_workspace_fk_idx on oauth_connectio
 -- Browser API roles must not have direct access to customer or authentication tables.
 revoke all privileges on all tables in schema public from anon, authenticated;
 revoke all privileges on all sequences in schema public from anon, authenticated;
-revoke usage on schema public from anon, authenticated;
+revoke usage on schema public from public;
 alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
 alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;

@@ -6,6 +6,8 @@ import { PageHead } from '@/components/app-shell'
 type Template={code:string;name:string;category:string;description:string;welcome:string;instructions:string;starterFaqs:{question:string;answer:string}[]}
 type Bot={id:string;name:string;template_code:string;channels?:{channel:string;status:string}[];business_profile:Record<string,string>;instructions:string;status:string;knowledgeCount:number}
 type Knowledge={id:string;question:string;answer:string}
+type Conversation={id:string;channel:string;status:string;external_user_id:string;last_message?:string|null;bot_name:string}
+type Message={id:string;direction:string;body:string;delivery_status:string;created_at:string}
 type FbResponse={authResponse?:{code?:string}}
 type FbSdk={init:(options:{appId:string;cookie:boolean;xfbml:boolean;version:string})=>void;login:(callback:(response:FbResponse)=>void,options:Record<string,unknown>)=>void}
 declare global { interface Window { FB?:FbSdk; fbAsyncInit?:()=>void } }
@@ -39,6 +41,11 @@ export default function AutomationsPage(){
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
   const [connecting,setConnecting]=useState('')
+  const [conversations,setConversations]=useState<Conversation[]>([])
+  const [selectedConversation,setSelectedConversation]=useState('')
+  const [messages,setMessages]=useState<Message[]>([])
+  const [replyText,setReplyText]=useState('')
+  const [sending,setSending]=useState(false)
 
   const active=useMemo(()=>bots.find(b=>b.id===selected)??null,[bots,selected])
   async function load(){
@@ -60,7 +67,7 @@ export default function AutomationsPage(){
     const error=params.get('connect_error')
     if(error)setNotice('Channel connection failed ('+error.replaceAll('_',' ')+'). Check Meta app settings and retry.')
   },[])
-  useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id)}else setKnowledge([])},[selected])
+  useEffect(()=>{if(active){setInstructions(active.instructions||'');setProfile(active.business_profile||{});loadKnowledge(active.id);setSelectedConversation('');setMessages([]);loadInbox(active.id)}else{setKnowledge([]);setConversations([])}},[selected])\n  useEffect(()=>{if(selectedConversation)loadMessages(selectedConversation);else setMessages([])},[selectedConversation])
   async function connectChannel(channel:string){
     if(!active)return
     setConnecting(channel);setNotice('')
@@ -95,7 +102,7 @@ export default function AutomationsPage(){
     }catch(error){setNotice(error instanceof Error?error.message:'Channel connection failed.')}
     finally{setConnecting('')}
   }
-  async function createBot(e:FormEvent){
+  async function loadInbox(botId:string){\n    const r=await fetch('/api/automations/conversations?botId='+encodeURIComponent(botId),{cache:'no-store'})\n    const d=await r.json().catch(()=>({}))\n    if(r.ok){setConversations(d.conversations||[]);if(!selectedConversation&&d.conversations?.length)setSelectedConversation(d.conversations[0].id)}\n  }\n  async function loadMessages(conversationId:string){\n    const r=await fetch('/api/automations/conversations?conversationId='+encodeURIComponent(conversationId),{cache:'no-store'})\n    const d=await r.json().catch(()=>({}))\n    if(r.ok)setMessages(d.messages||[])\n  }\n  async function changeConversation(status:string){\n    if(!selectedConversation)return\n    const r=await fetch('/api/automations/conversations',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,status})})\n    const d=await r.json().catch(()=>({}))\n    if(!r.ok){setNotice(d?.error?.message||'Could not update conversation.');return}\n    if(active)await loadInbox(active.id)\n  }\n  async function sendHumanReply(e:FormEvent){\n    e.preventDefault();if(!selectedConversation||!replyText.trim())return\n    setSending(true)\n    const r=await fetch('/api/automations/conversations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({conversationId:selectedConversation,text:replyText})})\n    const d=await r.json().catch(()=>({}));setSending(false)\n    if(!r.ok){setNotice(d?.error?.message||'Could not send message.');return}\n    setReplyText('');await loadMessages(selectedConversation);if(active)await loadInbox(active.id)\n  }\n  async function createBot(e:FormEvent){
     e.preventDefault();setBusy(true);setNotice('')
     const r=await fetch('/api/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,templateCode,channels})})
     const d=await r.json().catch(()=>({}));setBusy(false)
@@ -147,6 +154,19 @@ export default function AutomationsPage(){
         </div><label className="mt-4 grid gap-1 text-sm">Assistant rules and tone<textarea rows={5} maxLength={6000} value={instructions} onChange={e=>setInstructions(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-3"/></label><button disabled={busy} className="mt-4 rounded-xl bg-accent px-4 py-2.5 text-sm text-white disabled:opacity-50">{busy?'Saving…':'Save business profile'}</button></form>
         <section className="rounded-2xl border border-line p-5"><h3 className="font-semibold">Business knowledge / FAQs</h3><p className="mt-1 text-sm text-ink2">Only enter information the business has verified. Starter entries from the template are placeholders until you replace their answers.</p><form onSubmit={addKnowledge} className="mt-4 grid gap-3"><label className="grid gap-1 text-sm">Customer question<input required maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><label className="grid gap-1 text-sm">Approved answer<textarea required maxLength={4000} rows={3} value={answer} onChange={e=>setAnswer(e.target.value)} className="rounded-lg border border-line bg-surface px-3 py-2.5"/></label><button disabled={busy} className="w-fit rounded-xl border border-line px-4 py-2.5 text-sm disabled:opacity-50">Add knowledge entry</button></form>
           <div className="mt-5 divide-y divide-line">{knowledge.map(item=><div key={item.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium">{item.question}</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink2">{item.answer}</p></div><button onClick={()=>removeKnowledge(item)} className="shrink-0 text-xs text-danger">Remove</button></div>)}</div>
+        </section>
+        <section className="rounded-2xl border border-line p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Live inbox & human handoff</h3><p className="mt-1 text-xs text-ink3">Replies are available only inside the provider's 24-hour customer-service window.</p></div><button type="button" onClick={()=>active&&loadInbox(active.id)} className="rounded-lg border border-line px-3 py-2 text-xs">Refresh inbox</button></div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[220px_1fr]">
+            <div className="space-y-2">{conversations.length===0&&<p className="text-sm text-ink3">No conversations yet. A connected account must receive a customer message.</p>}{conversations.map(item=><button type="button" key={item.id} onClick={()=>setSelectedConversation(item.id)} className={'w-full rounded-xl border p-3 text-left '+(selectedConversation===item.id?'border-accent bg-accentSoft':'border-line')}><span className="block text-xs capitalize text-ink3">{item.channel} · {item.status}</span><span className="mt-1 block truncate text-sm font-medium">{item.external_user_id}</span><span className="mt-1 block truncate text-xs text-ink2">{item.last_message||'New conversation'}</span></button>)}</div>
+            <div className="min-h-[240px] rounded-xl border border-line p-3">
+              {!selectedConversation?<p className="py-12 text-center text-sm text-ink3">Select a conversation to view messages.</p>:<>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><p className="text-sm font-medium">Conversation messages</p><div className="flex gap-2"><button type="button" onClick={()=>changeConversation('human')} className="rounded-lg border border-line px-2.5 py-1.5 text-xs">Take over</button><button type="button" onClick={()=>changeConversation('open')} className="rounded-lg border border-line px-2.5 py-1.5 text-xs">Return to bot</button></div></div>
+                <div className="max-h-72 space-y-2 overflow-y-auto py-3">{messages.map(message=><div key={message.id} className={'max-w-[90%] rounded-xl p-3 text-sm '+(message.direction==='outbound'?'ml-auto bg-accentSoft':'bg-surface2')}><p className="whitespace-pre-wrap">{message.body}</p><p className="mt-1 text-[10px] text-ink3">{message.direction} · {new Date(message.created_at).toLocaleString()}</p></div>)}</div>
+                <form onSubmit={sendHumanReply} className="flex gap-2 border-t border-line pt-3"><input value={replyText} onChange={e=>setReplyText(e.target.value)} maxLength={1000} placeholder="Reply as your business…" className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm"/><button disabled={sending||!replyText.trim()} className="rounded-lg bg-accent px-3 py-2 text-xs font-medium text-white disabled:opacity-40">{sending?'Sending…':'Send'}</button></form>
+              </>}
+            </div>
+          </div>
         </section>
       </div>}
     </section>}

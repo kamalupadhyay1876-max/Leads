@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { PageHead } from '@/components/app-shell'
 
 type Template={code:string;name:string;category:string;description:string;welcome:string;instructions:string;starterFaqs:{question:string;answer:string}[]}
-type Bot={id:string;name:string;template_code:string;channels:string[];business_profile:Record<string,string>;instructions:string;status:string;knowledgeCount:number;channels?:{channel:string;status:string}[]}
+type Bot={id:string;name:string;template_code:string;channels?:{channel:string;status:string}[];business_profile:Record<string,string>;instructions:string;status:string;knowledgeCount:number;channels?:{channel:string;status:string}[]}
 type Knowledge={id:string;question:string;answer:string}
 
 export default function AutomationsPage(){

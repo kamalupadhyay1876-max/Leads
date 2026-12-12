@@ -1,3 +1,5 @@
+import { getAppSecret } from '@/lib/app-secrets'
+
 /**
  * Rate limiting that works on more than one instance.
  *
@@ -10,8 +12,6 @@ type Result = { ok: boolean; remaining: number; retryAfter?: number }
 const memory = new Map<string, { count: number; reset: number }>()
 let memoryOperations = 0
 const MEMORY_MAX_KEYS = 20_000
-
-import { getAppSecret } from '@/lib/app-secrets'
 
 async function redisConfig(): Promise<{ url: string; token: string } | { invalid: true } | null> {
   const url = await getAppSecret('REDIS_URL') ?? process.env.REDIS_URL ?? ''

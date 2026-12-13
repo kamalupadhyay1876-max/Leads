@@ -200,7 +200,7 @@ const healthDetail = JSON.parse(health.body)
 ok('health reports the rate-limit backend honestly', ['redis', 'memory'].some((mode) => String(healthDetail.rateLimit ?? '').startsWith(mode)), String(healthDetail.rateLimit ?? '').slice(0, 40))
 
 const help = await call('/help')
-ok('the public help page renders', help.status === 200 && help.body.includes('Getting started'))
+ok('the public help page renders', help.status === 200 && help.body.includes('Get your workspace ready.'))
 
 const login = await call('/login')
 const signup = await call('/signup')

@@ -9,6 +9,7 @@ const items = [
   { href: '/platform#payments', label: 'Payments & billing', anchor: 'payments' },
   { href: '/platform#audit', label: 'Audit trail', anchor: 'audit' },
   { href: '/platform#settings', label: 'Platform settings', anchor: 'settings' },
+  { href: '/platform#integrations', label: 'Global integrations', anchor: 'integrations' },
 ]
 
 export function PlatformShell({ children, email, name, role, workspaceAvailable }: {

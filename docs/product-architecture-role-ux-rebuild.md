@@ -56,7 +56,7 @@ This is a structural product problem, not only a styling problem.
 
 ## 4. First-time platform setup and login flow
 
-1. Instance owner opens `/platform/setup` while no platform administrator exists.
+1. Instance owner opens `/setup/platform` while no platform administrator exists.
 2. Setup screen explains this is a one-time LEads platform-owner account, not a customer workspace.
 3. User enters name, email, strong password and the private setup code stored only in Railway Variables.
 4. Server validates rate limit, setup secret and password; then takes a PostgreSQL advisory transaction lock.

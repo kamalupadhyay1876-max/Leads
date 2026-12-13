@@ -31,7 +31,7 @@ export async function GET(req: Request) {
       limit 200`,
     [search],
   )
-  return json({ users })
+  return json({ users: users.map((user: Record<string, unknown>) => ({ ...user, isCurrent: user.id === admin.userId })) })
 }
 
 export async function PATCH(req: Request) {

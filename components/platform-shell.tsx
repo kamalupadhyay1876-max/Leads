@@ -50,7 +50,7 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
           <p className="mt-2 text-sm font-medium text-[#f2ead9]">Platform operations</p>
         </div>
         <nav aria-label="Platform navigation" className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-3 lg:py-6">
-          {items.map((item, index) => {
+          {items.map((item) => {
             const active = pathname === item.href
             return (
               <Link key={item.href} href={item.href}

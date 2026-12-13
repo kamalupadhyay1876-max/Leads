@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { PageHead } from './app-shell'
+import { useLiveRefresh } from './use-live-refresh'
 
 type Lead = { id: string; name: string; phone: string | null; email: string | null; value: number; stage: string; source: string }
 const STAGES = ['new', 'contacted', 'qualified', 'won', 'lost'] as const
@@ -14,34 +15,37 @@ export function Pipeline() {
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/leads?limit=200')
+    const response = await fetch('/api/leads?limit=200', { cache: 'no-store' })
     if (response.status === 401) { window.location.href = '/login'; return }
-    const data = await response.json().catch(() => null)
-    if (data) setLeads(data.items ?? [])
+    if (!response.ok) throw new Error('Pipeline data request failed')
+    const data = await response.json()
+    setLeads(data.items ?? [])
   }, [])
 
-  useEffect(() => { load() }, [load])
+  const { lastUpdated, syncError, refreshing } = useLiveRefresh(load, 20000)
 
   const move = async (lead: Lead, stage: string) => {
     if (stage === 'lost') {
       const reason = window.prompt('Why was it lost? (required)')
       if (!reason || reason.trim().length < 3) return
       setBusy(lead.id)
-      await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: lead.id, stage, lostReason: reason.trim() }) })
+      const response = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: lead.id, stage, lostReason: reason.trim() }) })
       setBusy('')
-      load()
+      if (!response.ok) { const data = await response.json().catch(() => null); setNotice(data?.error?.message ?? 'Could not update that lead.'); return }
+      await load()
       return
     }
     setBusy(lead.id)
     const response = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: lead.id, stage }) })
     setBusy('')
     if (!response.ok) { const data = await response.json().catch(() => null); setNotice(data?.error?.message ?? 'Could not move that lead.') }
-    load()
+    try { await load() } catch { setNotice('The change was saved, but the pipeline could not refresh. Reload to reconcile.') }
   }
 
   return (
     <div>
       <PageHead title="Pipeline" blurb="One column per stage. Move a lead with the arrows — a lead can only move forward, and marking one lost asks for the reason." />
+      <p role="status" aria-live="polite" className="mt-3 text-[11px] text-ink3">{syncError || (refreshing ? 'Syncing latest data…' : lastUpdated ? `Synced ${lastUpdated.toLocaleTimeString()}` : 'Connecting to live data…')}</p>
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">

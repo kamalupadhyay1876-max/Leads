@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { PageHead } from './app-shell'
+import { useLiveRefresh } from './use-live-refresh'
 
 type Report = {
   totals: { leads: number; open: number; won: number; lost: number; winRate: number | null; openValue: number; avgWonValue: number }
@@ -20,16 +21,17 @@ export function Reports() {
   const [data, setData] = useState<Report | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    fetch('/api/reports').then(async (response) => {
-      if (response.status === 401) { window.location.href = '/login'; return }
-      const body = await response.json().catch(() => null)
-      if (!response.ok) { setError(body?.error?.message ?? 'Could not load the report.'); return }
-      setData(body)
-    }).catch(() => setError('Network hiccup.'))
+  const load = useCallback(async () => {
+    const response = await fetch('/api/reports', { cache: 'no-store' })
+    if (response.status === 401) { window.location.href = '/login'; return }
+    const body = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(body?.error?.message ?? 'Could not load the report.')
+    setData(body)
+    setError('')
   }, [])
+  const { lastUpdated, syncError, refreshing } = useLiveRefresh(load, 30000)
 
-  if (error) return <p className="rounded-xl border border-line px-4 py-3 text-[13px] text-danger">{error}</p>
+  if ((error || syncError) && !data) return <p role="alert" className="border border-line px-4 py-3 text-[13px] text-danger">{syncError || error}</p>
   if (!data) return <p className="text-[13px] text-ink3">Loading…</p>
 
   const { totals, byStage, bySource, cycle, speed, idle, lostReasons } = data
@@ -38,6 +40,7 @@ export function Reports() {
     <div>
       <PageHead title="Reports" blurb="Four numbers that change a decision this week: where leads stop, which source actually pays, how long a deal takes, and who has gone quiet." />
 
+      <p role="status" aria-live="polite" className="mt-3 text-[11px] text-ink3">{syncError || error || (refreshing ? 'Updating report…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Loading report data…')}</p>
       <section className="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: 'Leads', value: String(totals.leads) },

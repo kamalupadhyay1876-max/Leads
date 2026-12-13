@@ -399,7 +399,7 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
       <section id="plans" className="scroll-mt-8 border-t border-line pt-8">
         <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Commercial model</p>
         <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Plans &amp; billing</h2>
-        <p className="mt-1 text-xs text-[#91897d]">Current monthly catalogue prices. Assign a plan from the Businesses table; all changes are audited with a reason.</p>
+        <p className="mt-1 text-xs text-[#91897d]">Current monthly catalogue prices. Assign a plan and subscription state below; all changes are audited with a reason.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[['Free', '₹0', 'free'], ['Starter', '₹499', 'starter'], ['Growth', '₹1,499', 'growth'], ['Business', '₹3,999', 'business']].map(([name, price, code]) => <div key={code} className="border-y border-line py-4"><p className="text-xs text-[#91897d]">{name}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-[#201e19]">{price}<span className="ml-1 text-xs font-normal text-[#91897d]">/ month</span></p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#91897d]">{code}</p></div>)}
         </div>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 
 const items = [
   { href: '/platform', label: 'Overview', anchor: '' },
@@ -25,6 +26,14 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const [activeAnchor, setActiveAnchor] = useState('')
+
+  useEffect(() => {
+    const sync = () => setActiveAnchor(window.location.hash.slice(1))
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [pathname])
 
   async function signOut() {
     await fetch('/api/auth', {
@@ -52,7 +61,7 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
         </div>
         <nav aria-label="Platform navigation" className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-3 lg:py-6">
           {items.map((item, index) => {
-            const active = index === 0 && pathname === '/platform'
+            const active = index === 0 ? pathname === '/platform' && !activeAnchor : pathname === '/platform' && activeAnchor === item.anchor
             return (
               <Link key={item.href} href={item.href}
                 aria-current={active ? 'page' : undefined}

@@ -8,7 +8,7 @@ export async function GET(){const s=await getSession().catch(()=>null);if(!s)ret
  if(!['owner','admin'].includes(s.role))return fail(403,'forbidden','Workspace admin required.')
  const members=await q('select u.id,u.name,u.email,m.role,u.created_at,u.last_login_at from memberships m join users u on u.id=m.user_id where m.workspace_id=$1 order by m.created_at asc',[s.workspaceId])
  const invites=await q('select id,email,role,created_at,expires_at from invites where workspace_id=$1 and accepted_at is null and expires_at>now() order by created_at desc',[s.workspaceId])
- return json({members,invites,you:s.userId,canManage:s.role==='owner',privateMode:false})}
+ return json({members,invites,you:s.userId,canManage:s.role==='owner',canInvite:['owner','admin'].includes(s.role),canInviteAdmin:s.role==='owner',privateMode:false})}
 export async function POST(req:Request){const blocked=guard(req);if(blocked)return blocked;const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in.')
  if(!['owner','admin'].includes(s.role))return fail(403,'forbidden','Workspace admin required.')
  const b=await req.json().catch(()=>null) as {email?:string;role?:string}|null;const email=b?.email?.trim().toLowerCase()

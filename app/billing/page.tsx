@@ -67,9 +67,9 @@ export default function BillingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-5 py-8 sm:px-6 sm:py-10">
-      <p className="text-xs uppercase tracking-[.18em] text-ink3">Account</p>
-      <h1 className="mt-2 text-2xl font-semibold">Plan & billing</h1>
+    <div className="mx-auto max-w-5xl">
+      <p className="muted-label">Account</p>
+      <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Plan & billing</h1>
       <p className="mt-2 text-sm text-ink2">UPI payments are manually checked against the merchant bank credit before activation.</p>
 
       {data && <>
@@ -130,6 +130,6 @@ export default function BillingPage() {
       </>}
 
       {notice && <p role="status" className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-sm text-ink2">{notice}</p>}
-    </main>
+    </div>
   )
 }

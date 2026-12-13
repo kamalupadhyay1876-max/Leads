@@ -73,6 +73,7 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-[#39352d] px-4 py-3 lg:hidden">
           <span className="truncate text-[11px] text-[#c7beae]">{email} · {role.replace('_',' ')}</span>
+          {workspaceAvailable && <Link href="/workspace" className="shrink-0 rounded-md border border-[#514a3c] px-3 py-1.5 text-[11px] text-[#f8f5ef]">Workspace</Link>}
           <button type="button" onClick={signOut} className="shrink-0 rounded-md border border-[#514a3c] px-3 py-1.5 text-[11px] text-[#f8f5ef]">Sign out</button>
         </div>
       </aside>

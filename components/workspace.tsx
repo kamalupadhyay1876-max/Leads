@@ -51,7 +51,13 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
     params.set('offset', String(offset))
     const data = await api(`/api/leads?${params.toString()}`)
     if (data) {
-      setLeads((current) => (offset === 0 ? data.items ?? [] : [...current, ...(data.items ?? [])]))
+      setLeads((current) => {
+        const incoming = (data.items ?? []) as Lead[]
+        if (offset === 0) return incoming
+        const merged = new Map(current.map((lead) => [lead.id, lead]))
+        for (const lead of incoming) merged.set(lead.id, lead)
+        return Array.from(merged.values())
+      })
       setCounts(data.counts ?? {})
       setTotal(data.total ?? 0)
     }

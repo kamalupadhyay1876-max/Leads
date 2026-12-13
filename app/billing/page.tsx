@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { PageHead } from '@/components/app-shell'
 
 type BillingData = {
   settings?: { upi_id: string | null; payee_name: string | null; instructions: string }
@@ -68,9 +69,7 @@ export default function BillingPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <p className="muted-label">Account</p>
-      <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Plan & billing</h1>
-      <p className="mt-2 text-sm text-ink2">UPI payments are manually checked against the merchant bank credit before activation.</p>
+      <PageHead title="Plan & billing" blurb="UPI payments are checked against the merchant bank credit before a subscription is activated." />
 
       {data && <>
         <section className="mt-6 rounded-2xl border border-line p-5">

@@ -101,39 +101,43 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
 
   async function load() {
     setError('')
-    const response = await fetch('/api/platform', { cache: 'no-store' })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) {
-      setError(data?.error?.message || 'Could not load the platform overview.')
-      return
+    const needsOverview = ['overview', 'businesses', 'plans', 'payments', 'settings'].includes(section)
+    if (needsOverview) {
+      const response = await fetch('/api/platform', { cache: 'no-store' })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(data?.error?.message || 'Could not load the platform overview.')
+        return
+      }
+      setWorkspaces(data.workspaces || [])
+      setPayments(data.payments || [])
+      setSummary(data.summary || {})
+      if (data.settings) {
+        setSettings(data.settings)
+        setBillingForm({
+          upiId: data.settings.upi_id || '',
+          payeeName: data.settings.payee_name || '',
+          instructions: data.settings.instructions || '',
+        })
+      }
     }
-    setWorkspaces(data.workspaces || [])
-    setPayments(data.payments || [])
-    setSummary(data.summary || {})
-    if (data.settings) {
-      setSettings(data.settings)
-      setBillingForm({
-        upiId: data.settings.upi_id || '',
-        payeeName: data.settings.payee_name || '',
-        instructions: data.settings.instructions || '',
-      })
+    if (section === 'audit') {
+      const response = await fetch('/api/platform/audit', { cache: 'no-store' })
+      const data = await response.json().catch(() => ({}))
+      if (response.ok) setEvents(data.events || [])
+      else setError(data?.error?.message || 'Could not load the platform audit trail.')
     }
-    const [auditResponse, usageResponse, operationsResponse] = await Promise.all([
-      fetch('/api/platform/audit', { cache: 'no-store' }),
-      fetch('/api/platform/usage', { cache: 'no-store' }),
-      fetch('/api/platform/operations', { cache: 'no-store' }),
-    ])
-    if (auditResponse.ok) {
-      const auditData = await auditResponse.json().catch(() => ({}))
-      setEvents(auditData.events || [])
+    if (section === 'usage') {
+      const response = await fetch('/api/platform/usage', { cache: 'no-store' })
+      const data = await response.json().catch(() => ({}))
+      if (response.ok) setUsage(data.workspaces || [])
+      else setError(data?.error?.message || 'Could not load workspace usage.')
     }
-    if (usageResponse.ok) {
-      const usageData = await usageResponse.json().catch(() => ({}))
-      setUsage(usageData.workspaces || [])
-    }
-    if (operationsResponse.ok) {
-      const operationsData = await operationsResponse.json().catch(() => null)
-      if (operationsData) setOperations(operationsData)
+    if (section === 'operations') {
+      const response = await fetch('/api/platform/operations', { cache: 'no-store' })
+      const data = await response.json().catch(() => null)
+      if (response.ok && data) setOperations(data)
+      else setError(data?.error?.message || 'Could not load automation operations.')
     }
   }
 
@@ -143,8 +147,8 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
     if (response.ok) setUsers(data.users || [])
   }
 
-  useEffect(() => { void load() }, [])
-  useEffect(() => { void loadUsers(userSearch) }, [userSearch])
+  useEffect(() => { void load() }, [section])
+  useEffect(() => { if (section === 'users') void loadUsers(userSearch) }, [userSearch, section])
 
   const visibleWorkspaces = useMemo(() => {
     const query = search.trim().toLowerCase()

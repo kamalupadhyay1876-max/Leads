@@ -349,7 +349,7 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
               ['Audit trail', 'Privileged platform activity', '/platform/audit'],
               ['Platform settings', 'Merchant billing details', '/platform/settings'],
               ['Global integrations', 'Provider credentials and services', '/platform/integrations'],
-            ].map(([title, description, href]) => <Link key={href} href={href} className="group border border-line bg-white px-4 py-4 transition hover:border-[#b6a47e]"><span className="text-sm font-semibold text-[#201e19]">{title}</span><span className="mt-1 block text-xs leading-5 text-[#91897d]">{description}</span><span className="mt-3 block text-[11px] font-semibold text-[#806a43]">Open section →</span></Link>)}
+            ].map(([title, description, href]) => <Link key={href} href={href} className="group border-b border-line py-4 transition hover:text-[#806a43]"><span className="text-sm font-semibold text-[#201e19]">{title}</span><span className="mt-1 block text-xs leading-5 text-[#91897d]">{description}</span><span className="mt-3 block text-[11px] font-semibold text-[#806a43]">Open section →</span></Link>)}
           </div>
         </section>
       </>}

@@ -29,6 +29,7 @@ const updateSchema = z.object({
 export async function GET() {
   const session = await getSession().catch(() => null)
   if (!session) return fail(401,'unauthorised','Sign in first.')
+  if (!['owner','admin'].includes(session.role)) return fail(403,'forbidden','Workspace admin required.')
   const bots = await q(`select id,name,template_code,channels,business_profile,instructions,status,created_at,updated_at
     from automation_bots where workspace_id=$1 order by updated_at desc`,[session.workspaceId])
   const ids = bots.map((bot: any) => bot.id)

@@ -6,7 +6,11 @@ import { usePathname, useRouter } from 'next/navigation'
 const items = [
   { href: '/platform', label: 'Overview', anchor: '' },
   { href: '/platform#businesses', label: 'Businesses', anchor: 'businesses' },
-  { href: '/platform#payments', label: 'Payments & billing', anchor: 'payments' },
+  { href: '/platform#users', label: 'Users & access', anchor: 'users' },
+  { href: '/platform#plans', label: 'Plans & billing', anchor: 'plans' },
+  { href: '/platform#usage', label: 'Usage', anchor: 'usage' },
+  { href: '/platform#operations', label: 'Operations', anchor: 'operations' },
+  { href: '/platform#payments', label: 'Payment review', anchor: 'payments' },
   { href: '/platform#audit', label: 'Audit trail', anchor: 'audit' },
   { href: '/platform#settings', label: 'Platform settings', anchor: 'settings' },
   { href: '/platform#integrations', label: 'Global integrations', anchor: 'integrations' },

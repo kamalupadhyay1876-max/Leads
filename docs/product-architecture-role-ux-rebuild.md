@@ -232,3 +232,10 @@ Further role-boundary refinements:
 - The platform setup and console routes are excluded from search indexing.
 - Existing-owner claim login returns to the claim page using a fixed internal redirect allowlist.
 - Workspace role labels now distinguish Workspace owner, Workspace admin and Member in the Team UI.
+
+Platform operations modules now implemented in this branch:
+
+- Super Admin user directory with search, workspace memberships, platform-role assignment/removal, account disable/enable, and session revocation on disable. Self-lockout and last-Super-Admin protections are enforced server-side.
+- Platform plan catalogue display and audited subscription plan/status assignment per workspace.
+- Tenant usage view with actual database counts for users, leads, conversations and automation events. These are informational counts, not quota enforcement.
+- Automation operations view with queue counts, pending/failed/processed activity and recent failed events. It explicitly does not claim scheduler heartbeat or provider delivery reconciliation that is not yet implemented.

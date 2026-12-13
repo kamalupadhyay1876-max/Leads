@@ -10,7 +10,7 @@ const nav = [
   { href: '/workspace/reports', label: 'Reports' },
   { href: '/workspace/automations', label: 'AI Automations', section: 'Growth' },
   { href: '/workspace/connectors', label: 'Integrations' },
-  { href: '/workspace/team', label: 'Team', section: 'Manage' },
+  { href: '/workspace/team', label: 'Team & access', section: 'Manage' },
   { href: '/workspace/settings', label: 'Settings' },
   { href: '/billing', label: 'Plan & billing' },
 ]

@@ -59,6 +59,7 @@ export async function PATCH(req: Request) {
     return json({ ok: true })
   }
   if (!body || body.action !== 'workspace_status' || !body.workspaceId || !['active','suspended','closed'].includes(body.status ?? '')) return fail(422, 'invalid_action', 'Provide workspaceId and a valid workspace status.')
+  if ((body.reason?.trim().length ?? 0) < 5) return fail(422, 'reason_required', 'Provide a clear reason of at least 5 characters for workspace status changes.')
   const row = await one('update workspaces set status=$2,suspended_at=case when $2=\'suspended\' then now() else null end,suspended_reason=case when $2=\'suspended\' then left(coalesce($3,\'\'),500) else null end where id=$1 returning id', [body.workspaceId, body.status, body.reason ?? ''])
   if (!row) return fail(404, 'workspace_not_found', 'Workspace not found.')
   await q('insert into platform_audit_log (actor_user_id,action,target_type,target_id,detail) values ($1,\'workspace.status_changed\',\'workspace\',$2,$3)', [admin.userId, body.workspaceId, JSON.stringify({ status: body.status, reason: body.reason ?? '', ip: clientIp(req) })])

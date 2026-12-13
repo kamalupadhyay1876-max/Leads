@@ -59,7 +59,7 @@ export function Team() {
 
   return (
     <div>
-      <PageHead title="Team" blurb="Who can see the leads, and what they can change. Owners manage the workspace, admins can invite and edit, members work the inbox." />
+      <PageHead title="Team" blurb="Owners control workspace roles and removals. Admins can invite members. Members work the inbox and pipeline." />
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       <section className="mt-6">

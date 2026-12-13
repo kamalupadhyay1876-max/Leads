@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     jar.set({ ...cookieOptions(session.expires), value: session.token })
     await q('update users set last_login_at=now() where id=$1', [user.id])
     await audit({ actor: body.email, action: 'auth.login', ip, detail: { platformRole: platformRole?.role ?? null } })
-    return json({ ok: true, redirectTo: platformRole ? '/platform' : '/workspace', platformRole: platformRole?.role ?? null })
+    return json({ ok: true, redirectTo: platformRole?.role === 'super_admin' ? '/platform' : '/workspace', platformRole: platformRole?.role ?? null })
   }
 
   const identity = await getIdentity()

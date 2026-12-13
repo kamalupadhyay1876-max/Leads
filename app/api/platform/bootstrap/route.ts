@@ -1,11 +1,13 @@
 import { getSession } from '@/lib/auth'
 import { timingSafeEqualStr } from '@/lib/crypto'
 import { one,q,tx } from '@/lib/db'
-import { fail,guard,json } from '@/lib/http'
+import { clientIp,fail,guard,json } from '@/lib/http'
+import { limit } from '@/lib/ratelimit'
 export const dynamic='force-dynamic'
 const PLATFORM_BOOTSTRAP_LOCK = 73190422
 export async function POST(req:Request){
  const blocked=guard(req);if(blocked)return blocked
+ const gate=await limit('platform-claim:'+clientIp(req),5,60*60*1000);if(!gate.ok)return fail(429,'rate_limited','Too many setup attempts. Try again later.')
  const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in first.')
  const b=await req.json().catch(()=>null) as {bootstrapCode?:string}|null
  const secret=process.env.BOOTSTRAP_TOKEN??''

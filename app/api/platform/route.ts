@@ -22,7 +22,7 @@ export async function PATCH(req: Request) {
   if (blocked) return blocked
   const admin = await getPlatformAdmin()
   if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Only a Super Admin can change platform state.')
-  const body = await req.json().catch(() => null) as { action?: string; workspaceId?: string; status?: string; reason?: string; upiId?: string; payeeName?: string; instructions?: string } | null
+  const body = await req.json().catch(() => null) as { action?: string; workspaceId?: string; status?: string; reason?: string; upiId?: string; payeeName?: string; instructions?: string; planCode?: string; subscriptionStatus?: string } | null
   if (body?.action === 'billing_settings') {
     const upiId = body.upiId?.trim() ?? ''
     const payeeName = body.payeeName?.trim() ?? ''

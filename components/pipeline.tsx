@@ -15,7 +15,7 @@ export function Pipeline() {
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/leads?limit=200')
+    const response = await fetch('/api/leads?limit=200', { cache: 'no-store' })
     if (response.status === 401) { window.location.href = '/login'; return }
     if (!response.ok) throw new Error('Pipeline data request failed')
     const data = await response.json()

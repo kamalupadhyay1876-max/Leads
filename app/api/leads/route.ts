@@ -8,6 +8,7 @@ import { z } from 'zod'
 export const dynamic = 'force-dynamic'
 
 const listQuery = z.object({
+  id: z.string().uuid().optional(),
   stage: z.enum(leadStage).optional(),
   source: z.string().max(40).optional(),
   search: z.string().max(80).optional(),
@@ -25,7 +26,8 @@ export async function GET(req: Request) {
 
   const filters: string[] = ['workspace_id = $1']
   const values: unknown[] = [session.workspaceId]
-  if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = $${values.length}`) }
+  if (parsed.data.id) { values.push(parsed.data.id); filters.push(`id = ${values.length}`) }
+  if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = ${values.length}`) }
   if (parsed.data.source) { values.push(parsed.data.source); filters.push(`source = $${values.length}`) }
   if (parsed.data.search) {
     values.push(`%${parsed.data.search.toLowerCase()}%`)
@@ -43,7 +45,7 @@ export async function GET(req: Request) {
   )
   const counts = await q<{ stage: string; n: string }>(`select stage, count(*)::text as n from leads where workspace_id = $1 group by stage`, [session.workspaceId])
 
-  const total = counts.reduce((sum, row) => sum + Number(row.n), 0)
+  const total = parsed.data.id ? rows.length : counts.reduce((sum, row) => sum + Number(row.n), 0)
   return json({ items: rows, counts: Object.fromEntries(counts.map((row) => [row.stage, Number(row.n)])), total, offset: parsed.data.offset, limit: parsed.data.limit })
 }
 

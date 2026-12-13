@@ -200,3 +200,43 @@ img { max-width: 100%; }
 .auth-page-glow {
   background: var(--paper);
 }
+
+
+/* Product UI: flatter, quieter surfaces; data density takes priority over decoration. */
+:root {
+  --paper: #f7f6f2;
+  --surface: #ffffff;
+  --surface-muted: #f3f2ed;
+  --ink: #20211f;
+  --ink-2: #666860;
+  --ink-3: #85877f;
+  --line: #e5e5df;
+  --line-strong: #d2d3cb;
+  --accent: #315f4b;
+  --accent-hover: #254b3a;
+  --accent-soft: #edf2ee;
+  --shadow-sm: none;
+  --shadow-md: none;
+}
+.workspace-frame { max-width: 1600px; gap: 24px; padding: 20px 24px; }
+.workspace-sidebar { border-radius: 8px; box-shadow: none; background: #fff; }
+.workspace-brand-mark { border-radius: 6px; }
+.workspace-nav { gap: 2px; }
+.workspace-nav a { border-radius: 5px; color: #565a54; }
+.workspace-nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); }
+.surface-card { border-radius: 8px; box-shadow: none; }
+input, textarea, select { border-radius: 6px; }
+.workspace-content .rounded-2xl.border.border-line,
+.workspace-content .rounded-xl.border.border-line,
+.workspace-content .rounded-2xl.border,
+.workspace-content .rounded-xl.border { box-shadow: none; border-radius: 8px; }
+.workspace-content button.rounded-xl.bg-accent,
+.workspace-content button.rounded-lg.bg-accent,
+.workspace-content a.rounded-xl.bg-accent,
+.workspace-content a.rounded-lg.bg-accent { box-shadow: none; }
+.workspace-content button.rounded-xl.bg-accent:hover,
+.workspace-content button.rounded-lg.bg-accent:hover,
+.workspace-content a.rounded-xl.bg-accent:hover,
+.workspace-content a.rounded-lg.bg-accent:hover { box-shadow: none; transform: none; }
+@media (max-width: 1023px) { .workspace-frame { padding: 12px 14px 24px; } .workspace-sidebar { border-radius: 8px; } }
+@media (max-width: 640px) { .workspace-frame { padding: 8px 10px 20px; } }

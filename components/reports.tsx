@@ -31,7 +31,7 @@ export function Reports() {
   }, [])
   const { lastUpdated, syncError, refreshing } = useLiveRefresh(load, 30000)
 
-  if (error && !data) return <p className="rounded-xl border border-line px-4 py-3 text-[13px] text-danger">{error}</p>
+  if ((error || syncError) && !data) return <p role="alert" className="border border-line px-4 py-3 text-[13px] text-danger">{syncError || error}</p>
   if (!data) return <p className="text-[13px] text-ink3">Loading…</p>
 
   const { totals, byStage, bySource, cycle, speed, idle, lostReasons } = data

@@ -36,3 +36,26 @@ export async function GET() {
   ])
   return json({ queue, summary, failures })
 }
+
+
+export async function POST(req: Request) {
+  const blocked = (await import('@/lib/http')).guard(req)
+  if (blocked) return blocked
+  const admin = await getPlatformAdmin().catch(() => null)
+  if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Super Admin access required.')
+  const { z } = await import('zod')
+  const parsed = z.object({ eventId: z.string().uuid(), reason: z.string().trim().min(5).max(500) }).safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return fail(422, 'invalid_retry', 'Choose a failed event and provide a retry reason.')
+  const { eventId, reason } = parsed.data
+  const result = await q(
+    "update automation_events set processing_status='queued',next_attempt_at=now(),locked_at=null,last_error=null where id=$1 and processing_status='failed' returning id,workspace_id",
+    [eventId],
+  )
+  const event = result[0] as { id: string; workspace_id: string } | undefined
+  if (!event) return fail(409, 'event_not_retryable', 'This event is no longer failed or does not exist.')
+  await q(
+    "insert into platform_audit_log(actor_user_id,action,target_type,target_id,detail) values($1,'automation.event_requeued','automation_event',$2,$3)",
+    [admin.userId, eventId, JSON.stringify({ workspaceId: event.workspace_id, reason })],
+  )
+  return json({ ok: true, eventId })
+}

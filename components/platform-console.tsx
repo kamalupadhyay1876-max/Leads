@@ -504,8 +504,8 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
         <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Global integrations</h2>
         <p className="mt-1 text-xs text-[#91897d]">Provider app credentials and platform services. These are never editable from customer workspaces.</p>
         <IntegrationSettings />
-      )}
       </div>
+      )}
     </div>
   )
 }

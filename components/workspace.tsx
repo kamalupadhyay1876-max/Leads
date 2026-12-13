@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { IntegrationSettings } from '@/components/integration-settings'
+import { WorkspaceIntegrationSecrets } from '@/components/workspace-integration-secrets'
 
 type Lead = { id: string; source: string; name: string; phone: string | null; email: string | null; company: string | null; value: number; stage: string; notes: string; created_at: string }
 type Available = { kind: string; name: string; blurb: string; oauth: boolean; missing: string[] }
@@ -320,6 +321,7 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
               ))}
             </ul>
           )}
+          <WorkspaceIntegrationSecrets connectors={connected.map(({id,kind,label})=>({id,kind,label}))} />
         </section>
       )}
 

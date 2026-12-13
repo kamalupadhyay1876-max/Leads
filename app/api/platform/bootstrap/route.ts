@@ -1,0 +1,21 @@
+import { getSession } from '@/lib/auth'
+import { timingSafeEqualStr } from '@/lib/crypto'
+import { one,q,tx } from '@/lib/db'
+import { fail,guard,json } from '@/lib/http'
+export const dynamic='force-dynamic'
+export async function POST(req:Request){
+ const blocked=guard(req);if(blocked)return blocked
+ const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in first.')
+ const b=await req.json().catch(()=>null) as {bootstrapCode?:string}|null
+ const secret=process.env.BOOTSTRAP_TOKEN??''
+ if(!secret||!b?.bootstrapCode||!timingSafeEqualStr(b.bootstrapCode,secret))return fail(403,'invalid_bootstrap','The one-time platform bootstrap code is incorrect.')
+ const claimed=await tx(async c=>{
+  const count=await c.query('select count(*)::int as count from platform_admins')
+  if(Number((count.rows[0] as {count:number}).count)>0)return false
+  await c.query("insert into platform_admins(user_id,role) values($1,'super_admin') on conflict(user_id) do nothing",[s.userId])
+  await c.query("insert into platform_audit_log(actor_user_id,action,target_type,target_id) values($1,'platform.bootstrap_claimed','user',$1::text)",[s.userId])
+  return true
+ })
+ if(!claimed)return fail(409,'bootstrap_closed','Platform administrator bootstrap has already been claimed.')
+ return json({ok:true})
+}

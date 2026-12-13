@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: 'Sign in' }
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[1080px] items-center px-6 py-16 lg:px-10">
+    <main className="auth-page-glow mx-auto flex min-h-screen w-full max-w-[1080px] items-center justify-center px-6 py-16 lg:px-10">
       <AuthForm mode="login" />
     </main>
   )

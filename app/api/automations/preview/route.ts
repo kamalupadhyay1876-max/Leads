@@ -10,6 +10,7 @@ export async function POST(req:Request){
   const blocked=guard(req);if(blocked)return blocked
   const session=await getSession().catch(()=>null)
   if(!session)return fail(401,'unauthorised','Sign in first.')
+  if(!['owner','admin'].includes(session.role))return fail(403,'forbidden','Workspace admin required.')
   const parsed=await parseBody(req,schema);if(!parsed.ok)return parsed.response
   const reply=await previewAutomationReply(session.workspaceId,parsed.data.botId,parsed.data.message)
   if(!reply)return fail(404,'bot_not_found','Assistant not found in this workspace.')

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { WorkspaceIntegrationSecrets } from '@/components/workspace-integration-secrets'
+import { PageHead } from '@/components/app-shell'
 
 type Lead = { id: string; source: string; name: string; phone: string | null; email: string | null; company: string | null; value: number; stage: string; notes: string; created_at: string }
 type Available = { kind: string; name: string; blurb: string; oauth: boolean; missing: string[] }
@@ -154,6 +155,9 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
 
   return (
     <div>
+      {tab === 'inbox' && <PageHead title="Inbox" blurb="Every new enquiry in one place. Review the details, update its stage and keep the next action clear." right={<span className="text-xs tabular text-ink3">{total.toLocaleString('en-IN')} leads</span>} />}
+      {tab === 'connectors' && <PageHead title="Integrations" blurb="Connect the sources your business uses. Each connection and credential stays inside this workspace." />}
+      {tab === 'settings' && <PageHead title="Workspace settings" blurb="Manage workspace API access, sign-in sessions and activity history." />}
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       {tab === 'inbox' && (

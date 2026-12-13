@@ -47,6 +47,7 @@ export async function POST(req: Request) {
       ),
     ])
     if (!platformRole && !workspace) return fail(403, 'account_without_access', 'This account has no active platform or workspace access.')
+    if (platformRole?.role === 'support' && !workspace) return fail(403, 'support_console_unavailable', 'This support account has no customer workspace and the support console is not enabled yet.')
 
     const session = await createSession(user.id, { ip, userAgent: req.headers.get('user-agent') ?? '' })
     const jar = await cookies()

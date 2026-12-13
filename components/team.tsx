@@ -5,6 +5,7 @@ import { PageHead } from './app-shell'
 
 type Member = { id: string; name: string; email: string; role: string; created_at: string; last_login_at: string | null }
 type Invite = { id: string; email: string; role: string; created_at: string; expires_at: string }
+const roleLabel = (role: string) => role === 'owner' ? 'Workspace owner' : role === 'admin' ? 'Workspace admin' : 'Member'
 
 export function Team() {
   const [members, setMembers] = useState<Member[]>([])
@@ -59,7 +60,7 @@ export function Team() {
 
   return (
     <div>
-      <PageHead title="Team" blurb="Owners control workspace roles and removals. Admins can invite members. Members work the inbox and pipeline." />
+      <PageHead title="Team" blurb="The workspace owner controls roles and billing. Workspace admins manage day-to-day operations and invite members. Members work the inbox and pipeline." />
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       <section className="mt-6">
@@ -74,12 +75,12 @@ export function Team() {
               {canManage && member.id !== you ? (
                 <div className="flex items-center gap-3">
                   <select value={member.role} onChange={(event) => changeRole(member.id, event.target.value)} className="rounded-lg border border-line bg-surface px-2 py-1 text-[13px] capitalize">
-                    {['admin', 'member'].map((option) => <option key={option} value={option}>{option}</option>)}
+                    {['admin', 'member'].map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
                   </select>
                   <button type="button" onClick={() => removeMember(member.id)} className="text-[13px] text-danger">Remove</button>
                 </div>
               ) : (
-                <span className="text-[13px] capitalize text-ink3">{member.role}</span>
+                <span className="text-[13px] text-ink3">{roleLabel(member.role)}</span>
               )}
             </li>
           ))}
@@ -94,8 +95,8 @@ export function Team() {
               <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="their@email.com" className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] outline-none focus:border-accent" />
               {canInviteAdmin ? (
                 <select value={role} onChange={(event) => setRole(event.target.value)} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] capitalize">
-                  <option value="member">member — works the inbox</option>
-                  <option value="admin">admin — manages workspace operations</option>
+                  <option value="member">Member — works the inbox</option>
+                  <option value="admin">Workspace admin — manages operations</option>
                 </select>
               ) : (
                 <p className="rounded-lg border border-line bg-paper px-3 py-2 text-[13px] text-ink2">Invite role: Member</p>
@@ -119,7 +120,7 @@ export function Team() {
                   <li key={invite.id} className="flex items-center justify-between gap-3 py-2.5">
                     <div>
                       <p className="text-[13px] text-ink">{invite.email}</p>
-                      <p className="text-[12px] capitalize text-ink3">{invite.role} · expires {new Date(invite.expires_at).toLocaleDateString('en-IN')}</p>
+                      <p className="text-[12px] text-ink3">{roleLabel(invite.role)} · expires {new Date(invite.expires_at).toLocaleDateString('en-IN')}</p>
                     </div>
                     {canManage && <button type="button" onClick={() => removeInvite(invite.id)} className="text-[13px] text-danger">Cancel</button>}
                   </li>

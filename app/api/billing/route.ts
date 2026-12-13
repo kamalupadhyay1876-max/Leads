@@ -45,6 +45,7 @@ export async function PATCH(req:Request) {
  const a=await getPlatformAdmin(); if(!a || a.role!=='super_admin') return fail(403,'super_admin_required','Super Admin access required.')
  const b=await req.json().catch(()=>null) as {requestId?:string;decision?:string;note?:string}|null
  if(!b?.requestId || !['approve','reject'].includes(b.decision??'')) return fail(422,'invalid_review','Payment request and decision are required.')
+ if(b.decision==='reject' && (b.note?.trim().length??0)<5) return fail(422,'review_reason_required','A clear rejection reason of at least 5 characters is required.')
  const result=await tx(async c=>{
   const got=await c.query('select * from payment_requests where id=$1 for update',[b.requestId])
   const p=got.rows[0] as {id:string;workspace_id:string;plan_code:string;amount_paise:number;status:string}|undefined

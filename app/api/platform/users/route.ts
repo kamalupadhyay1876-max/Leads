@@ -57,7 +57,7 @@ export async function PATCH(req: Request) {
     if (!role) return fail(422, 'role_required', 'Choose a platform role.')
     if (target.platform_role === 'super_admin' && role !== 'super_admin') {
       const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins pa join users u on u.id=pa.user_id where pa.role='super_admin' and u.disabled_at is null")
-      if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last Super Admin cannot be demoted or removed.')
+      if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last active Super Admin cannot be demoted or removed.')
     }
     await tx(async client => {
       if (role === 'none') {
@@ -76,9 +76,25 @@ export async function PATCH(req: Request) {
     return json({ ok: true })
   }
 
+  if (action === 'disable') {
+    const owned = await q<{ workspace_id: string; workspace_name: string; active_owners: number }>(
+      `select w.id as workspace_id,w.name as workspace_name,
+              count(m2.user_id) filter (where u2.disabled_at is null)::int as active_owners
+         from memberships m
+         join workspaces w on w.id=m.workspace_id
+         left join memberships m2 on m2.workspace_id=w.id and m2.role='owner'
+         left join users u2 on u2.id=m2.user_id
+        where m.user_id=$1 and m.role='owner' and w.status='active'
+        group by w.id,w.name
+       having count(m2.user_id) filter (where u2.disabled_at is null) <= 1`,
+      [userId],
+    )
+    if (owned.length) return fail(409, 'last_workspace_owner', 'This user is the only active owner of: ' + owned.map(row => row.workspace_name).join(', ') + '. Transfer workspace ownership before disabling this account.')
+  }
+
   if (action === 'disable' && target.platform_role === 'super_admin') {
     const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins where role='super_admin'")
-    if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last Super Admin cannot be disabled.')
+    if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last active Super Admin cannot be disabled.')
   }
 
   await tx(async client => {

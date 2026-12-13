@@ -56,7 +56,7 @@ export async function PATCH(req: Request) {
   if (action === 'platform_role') {
     if (!role) return fail(422, 'role_required', 'Choose a platform role.')
     if (target.platform_role === 'super_admin' && role !== 'super_admin') {
-      const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins where role='super_admin'")
+      const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins pa join users u on u.id=pa.user_id where pa.role='super_admin' and u.disabled_at is null")
       if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last Super Admin cannot be demoted or removed.')
     }
     await tx(async client => {

@@ -26,7 +26,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) { setErrors(data?.error?.fields ?? {}); setMessage(data?.error?.message ?? 'That did not work. Please check your details and try again.'); return }
       const requestedNext = new URLSearchParams(window.location.search).get('next')
-      const safeNext = requestedNext && requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : null
+      const safeNext = requestedNext === '/setup/platform/claim' ? requestedNext : null
       router.push(safeNext ?? data.redirectTo ?? '/workspace')
       router.refresh()
     } catch {

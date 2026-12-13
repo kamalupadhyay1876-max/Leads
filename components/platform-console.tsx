@@ -67,6 +67,19 @@ type Filter = 'all' | 'active' | 'suspended' | 'closed'
 const money = (paise: number) => (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const dateTime = (value: string) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 
+const SECTION_META: Record<string, { title: string; description: string }> = {
+  overview: { title: 'Platform overview', description: 'A clear view of the LEads service and the areas that need your attention.' },
+  businesses: { title: 'Businesses', description: 'Find customer workspaces, review their plan and control access.' },
+  plans: { title: 'Plans & billing', description: 'Manage subscription plans and the current billing catalogue.' },
+  users: { title: 'Users & access', description: 'Manage platform roles and review account access across workspaces.' },
+  usage: { title: 'Workspace usage', description: 'Review actual platform consumption. Quotas are not enforced yet.' },
+  operations: { title: 'Automation operations', description: 'Monitor inbound event processing and safely retry failed events.' },
+  payments: { title: 'Payment review', description: 'Verify UPI references against bank credits before activating subscriptions.' },
+  audit: { title: 'Platform audit trail', description: 'Review privileged changes and the account that performed them.' },
+  settings: { title: 'Platform settings', description: 'Configure the merchant details shown during manual UPI checkout.' },
+  integrations: { title: 'Global integrations', description: 'Manage provider credentials used by the LEads platform.' },
+}
+
 export function PlatformConsole({ section = 'overview' }: { section?: string }) {
   const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([])
   const [payments, setPayments] = useState<PaymentRow[]>([])
@@ -293,8 +306,8 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#806a43]">LEads · Control plane</p>
-          <h1 className="mt-2 text-[30px] font-bold tracking-[-.045em] text-[#201e19] sm:text-[34px]">Platform overview</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#625d53]">Manage customer businesses, subscriptions, global integrations and platform operations from one place.</p>
+          <h1 className="mt-2 text-[30px] font-bold tracking-[-.045em] text-[#201e19] sm:text-[34px]">{SECTION_META[section]?.title ?? SECTION_META.overview.title}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#625d53]">{SECTION_META[section]?.description ?? SECTION_META.overview.description}</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={busy} className="rounded-lg border border-line-strong bg-white px-4 py-2.5 text-xs font-semibold text-ink2 hover:bg-surface2 disabled:opacity-50">Refresh data</button>
       </header>

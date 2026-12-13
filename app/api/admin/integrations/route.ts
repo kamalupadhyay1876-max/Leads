@@ -1,15 +1,14 @@
-import { getSession } from '@/lib/auth'
+import { getPlatformAdmin } from '@/lib/platform-admin'
 import { APP_SECRET_KEYS, saveAppSecret, deleteAppSecret, listAppSecrets, type AppSecretKey } from '@/lib/app-secrets'
 import { clientIp, fail, guard, json } from '@/lib/http'
-import { audit } from '@/lib/audit'
+import { q } from '@/lib/db'
 import { encryptionReady } from '@/lib/crypto'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const session = await getSession().catch(() => null)
-  if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (session.role !== 'owner') return fail(403, 'forbidden', 'Only the private owner can manage integrations.')
+  const admin = await getPlatformAdmin().catch(() => null)
+  if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Only the platform Super Admin can manage global integrations.')
   const rows = await listAppSecrets()
   const saved = new Map((rows ?? []).map((row) => [row.key, row]))
   return json({
@@ -27,9 +26,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
-  const session = await getSession().catch(() => null)
-  if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (session.role !== 'owner') return fail(403, 'forbidden', 'Only the private owner can manage integrations.')
+  const admin = await getPlatformAdmin().catch(() => null)
+  if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Only the platform Super Admin can manage global integrations.')
   if (!encryptionReady()) return fail(503, 'encryption_unavailable', 'The server encryption key is missing. Credentials cannot be stored safely.')
   const body = await req.json().catch(() => null) as { key?: string; value?: string } | null
   if (!body || !APP_SECRET_KEYS.includes(body.key as AppSecretKey) || typeof body.value !== 'string' || !body.value.trim() || body.value.length > 4096) {
@@ -46,19 +44,18 @@ export async function POST(req: Request) {
     }
   }
   await saveAppSecret(key, value)
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'connector.secret_rotated', ip: clientIp(req), detail: { setting: key } })
+  await q("insert into platform_audit_log(actor_user_id,action,target_type,target_id,detail) values($1,'platform.integration_secret_saved','platform_setting',$2,$3)",[admin.userId,key,JSON.stringify({ ip: clientIp(req) })])
   return json({ ok: true, key, note: 'Credential encrypted and saved. The value will not be shown again.' })
 }
 
 export async function DELETE(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
-  const session = await getSession().catch(() => null)
-  if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (session.role !== 'owner') return fail(403, 'forbidden', 'Only the private owner can manage integrations.')
+  const admin = await getPlatformAdmin().catch(() => null)
+  if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Only the platform Super Admin can manage global integrations.')
   const key = new URL(req.url).searchParams.get('key')
   if (!key || !APP_SECRET_KEYS.includes(key as AppSecretKey)) return fail(422, 'invalid_credential', 'Choose a supported credential.')
   await deleteAppSecret(key as AppSecretKey)
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'connector.secret_rotated', ip: clientIp(req), detail: { setting: key, revoked: true } })
+  await q("insert into platform_audit_log(actor_user_id,action,target_type,target_id,detail) values($1,'platform.integration_secret_revoked','platform_setting',$2,$3)",[admin.userId,key,JSON.stringify({ ip: clientIp(req) })])
   return json({ ok: true })
 }

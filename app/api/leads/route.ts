@@ -81,6 +81,7 @@ export async function PATCH(req: Request) {
   const parsed = await parseBody(req, leadPatchSchema)
   if (!parsed.ok) return parsed.response
   const { id, ...rest } = parsed.data
+  if (session.role === 'member' && rest.assignedTo !== undefined) return fail(403, 'forbidden', 'Only a workspace owner or admin can assign leads to teammates.')
 
   const sets: string[] = ['updated_at = now()']
   const values: unknown[] = [session.workspaceId, id]

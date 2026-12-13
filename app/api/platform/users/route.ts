@@ -93,7 +93,7 @@ export async function PATCH(req: Request) {
   }
 
   if (action === 'disable' && target.platform_role === 'super_admin') {
-    const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins where role='super_admin'")
+    const count = await one<{ count: number | string }>("select count(*)::int as count from platform_admins pa join users u on u.id=pa.user_id where pa.role='super_admin' and u.disabled_at is null")
     if (Number(count?.count ?? 0) <= 1) return fail(409, 'last_super_admin', 'The last active Super Admin cannot be disabled.')
   }
 

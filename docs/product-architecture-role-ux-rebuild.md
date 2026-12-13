@@ -243,3 +243,17 @@ Platform operations modules now implemented in this branch:
 Additional platform operations:
 
 - Added a manual failed-event requeue action. It only transitions events still marked failed, writes the requeue and platform audit record atomically, and requires a reason. The UI states that processing still depends on an available worker; this is not represented as a scheduler or provider-delivery fix.
+
+
+Platform operations follow-through:
+
+- Added Super Admin user directory API with workspace membership visibility, account enable/disable, platform-role assignment/removal, mandatory reason capture and audit events.
+- Added safeguards against disabling the only active owner of a live workspace or removing/disabling the last active Super Admin.
+- Added cross-tenant usage metrics for workspace users, leads, conversations and automation events. These are visibility metrics, not enforced quotas.
+- Added queue health and failed-event inspection plus audited requeue controls for Super Admins.
+- Added plan and subscription-status assignment (trialing, active, past due, pending, cancelled, suspended) with mandatory audit reason.
+- Added explicit server-side reasons for workspace status changes and UPI payment rejection.
+- Extended anonymous security smoke checks to the new platform user, usage, operations and retry endpoints.
+- Improved active-section state in the platform navigation and made the plan editor manage both plan and subscription state.
+
+Validation: the CI run for the first set of these API and audit changes passed dependency installation and TypeScript type-check; production build and smoke audit were still running at the last observation. Later commits require a fresh successful run before merge.

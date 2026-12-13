@@ -58,7 +58,7 @@ export function Pipeline() {
                 {items.length === 0 && <li className="px-1 py-3 text-[12px] text-ink3">Nothing here.</li>}
                 {items.map((lead) => (
                   <li key={lead.id} className="rounded-lg border border-line2 bg-paper px-2.5 py-2">
-                    <Link href={`/app/leads/${lead.id}`} className="block truncate text-[13px] text-ink hover:underline">{lead.name}</Link>
+                    <Link href={`/workspace?leadId=${lead.id}`} className="block truncate text-[13px] text-ink hover:underline">{lead.name}</Link>
                     <p className="truncate text-[11px] text-ink3">{lead.phone || lead.email || '—'}</p>
                     <div className="mt-1.5 flex items-center justify-between">
                       <span className="text-[11px] tabular text-ink2">{lead.value ? `₹${lead.value.toLocaleString('en-IN')}` : '—'}</span>

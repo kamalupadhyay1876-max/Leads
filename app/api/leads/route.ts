@@ -8,6 +8,7 @@ import { z } from 'zod'
 export const dynamic = 'force-dynamic'
 
 const listQuery = z.object({
+  id: z.string().uuid().optional(),
   stage: z.enum(leadStage).optional(),
   source: z.string().max(40).optional(),
   search: z.string().max(80).optional(),
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
 
   const filters: string[] = ['workspace_id = $1']
   const values: unknown[] = [session.workspaceId]
+  if (parsed.data.id) { values.push(parsed.data.id); filters.push(`id = $${values.length}`) }
   if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = $${values.length}`) }
   if (parsed.data.source) { values.push(parsed.data.source); filters.push(`source = $${values.length}`) }
   if (parsed.data.search) {
@@ -43,7 +45,7 @@ export async function GET(req: Request) {
   )
   const counts = await q<{ stage: string; n: string }>(`select stage, count(*)::text as n from leads where workspace_id = $1 group by stage`, [session.workspaceId])
 
-  const total = counts.reduce((sum, row) => sum + Number(row.n), 0)
+  const total = parsed.data.id ? rows.length : counts.reduce((sum, row) => sum + Number(row.n), 0)
   return json({ items: rows, counts: Object.fromEntries(counts.map((row) => [row.stage, Number(row.n)])), total, offset: parsed.data.offset, limit: parsed.data.limit })
 }
 
@@ -79,6 +81,7 @@ export async function PATCH(req: Request) {
   const parsed = await parseBody(req, leadPatchSchema)
   if (!parsed.ok) return parsed.response
   const { id, ...rest } = parsed.data
+  if (session.role === 'member' && rest.assignedTo !== undefined) return fail(403, 'forbidden', 'Only a workspace owner or admin can assign leads to teammates.')
 
   const sets: string[] = ['updated_at = now()']
   const values: unknown[] = [session.workspaceId, id]

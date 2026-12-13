@@ -116,7 +116,7 @@ export function Reports() {
             <ul className="mt-2 divide-y divide-line2">
               {idle.map((row) => (
                 <li key={row.id} className="flex items-baseline justify-between gap-3 py-2">
-                  <Link href={`/app/leads/${row.id}`} className="truncate text-[13px] text-ink hover:underline">{row.name}</Link>
+                  <Link href={`/workspace?leadId=${row.id}`} className="truncate text-[13px] text-ink hover:underline">{row.name}</Link>
                   <span className="shrink-0 text-[12px] text-ink3">{row.stage} · {row.days}d</span>
                 </li>
               ))}

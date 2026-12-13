@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
+  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Only a workspace owner or admin can import a CSV.')
 
   const body = (await req.json().catch(() => null)) as { csv?: string; connectorId?: string } | null
   const csv = body?.csv?.trim()

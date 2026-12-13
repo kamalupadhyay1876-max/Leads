@@ -7,6 +7,7 @@ export const dynamic='force-dynamic'
 const PLANS:Record<string,number>={starter:49900,growth:149900,business:399900}
 export async function GET() {
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
+ if(s.role!=='owner') return fail(403,'owner_required','Only the workspace owner can access billing.')
  const [settings,subscription,requests]=await Promise.all([
   one('select upi_id,payee_name,instructions from platform_billing_settings where id=true'),
   one('select plan_code,status,billing_cycle,amount_paise,current_period_end from subscriptions where workspace_id=$1',[s.workspaceId]),
@@ -17,7 +18,7 @@ export async function GET() {
 export async function POST(req:Request) {
  const blocked=guard(req); if(blocked) return blocked
  const s=await getSession().catch(()=>null); if(!s) return fail(401,'unauthorised','Sign in.')
- if(!['owner','admin'].includes(s.role)) return fail(403,'forbidden','Workspace owner or admin required.')
+ if(s.role!=='owner') return fail(403,'owner_required','Only the workspace owner can submit subscription payments.')
  const b=await req.json().catch(()=>null) as {planCode?:string;upiReference?:string;payerName?:string}|null
  const planCode=b?.planCode, upiReference=b?.upiReference, payerName=b?.payerName
  if(typeof planCode!=='string'||!Object.prototype.hasOwnProperty.call(PLANS,planCode)||typeof upiReference!=='string'||upiReference.trim().length<6||upiReference.length>80||typeof payerName!=='string'||!payerName.trim()||payerName.length>80) return fail(422,'invalid_payment_request','Select a plan and enter a valid UPI reference and payer name.')
@@ -44,6 +45,7 @@ export async function PATCH(req:Request) {
  const a=await getPlatformAdmin(); if(!a || a.role!=='super_admin') return fail(403,'super_admin_required','Super Admin access required.')
  const b=await req.json().catch(()=>null) as {requestId?:string;decision?:string;note?:string}|null
  if(!b?.requestId || !['approve','reject'].includes(b.decision??'')) return fail(422,'invalid_review','Payment request and decision are required.')
+ if(b.decision==='reject' && (b.note?.trim().length??0)<5) return fail(422,'review_reason_required','A clear rejection reason of at least 5 characters is required.')
  const result=await tx(async c=>{
   const got=await c.query('select * from payment_requests where id=$1 for update',[b.requestId])
   const p=got.rows[0] as {id:string;workspace_id:string;plan_code:string;amount_paise:number;status:string}|undefined

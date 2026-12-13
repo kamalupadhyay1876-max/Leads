@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { IntegrationSettings } from '@/components/integration-settings'
 import { WorkspaceIntegrationSecrets } from '@/components/workspace-integration-secrets'
+import { PageHead } from '@/components/app-shell'
 
 type Lead = { id: string; source: string; name: string; phone: string | null; email: string | null; company: string | null; value: number; stage: string; notes: string; created_at: string }
 type Available = { kind: string; name: string; blurb: string; oauth: boolean; missing: string[] }
@@ -71,9 +71,20 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
   useEffect(() => {
     api('/api/auth').then((data) => { if (data) setMe(data) })
   }, [api])
+  useEffect(() => {
+    const leadId = new URLSearchParams(window.location.search).get('leadId')
+    if (!leadId) return
+    api(`/api/leads?id=${encodeURIComponent(leadId)}&limit=1`).then((data) => {
+      const lead = data?.items?.[0] as Lead | undefined
+      if (lead) setOpen(lead)
+    })
+  }, [api])
   useEffect(() => { setOffset(0) }, [filter, search])
   useEffect(() => { loadLeads() }, [loadLeads])
-  useEffect(() => { loadConnectors(); loadKeys() }, [loadConnectors, loadKeys])
+  useEffect(() => {
+    loadConnectors()
+    if (me && me.user.role !== 'member') loadKeys()
+  }, [loadConnectors, loadKeys, me])
 
   const move = async (id: string, stage: string) => {
     await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id, stage }) })
@@ -155,6 +166,9 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
 
   return (
     <div>
+      {tab === 'inbox' && <PageHead title="Inbox" blurb="Every new enquiry in one place. Review the details, update its stage and keep the next action clear." right={<span className="text-xs tabular text-ink3">{total.toLocaleString('en-IN')} leads</span>} />}
+      {tab === 'connectors' && <PageHead title="Integrations" blurb="Connect the sources your business uses. Each connection and credential stays inside this workspace." />}
+      {tab === 'settings' && <PageHead title="Workspace settings" blurb="Manage workspace API access, sign-in sessions and activity history." />}
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       {tab === 'inbox' && (
@@ -170,10 +184,10 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
             ))}
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, email or phone"
               className="ml-auto w-64 rounded-xl border border-line bg-surface px-3 py-1.5 text-[13px] outline-none focus:border-accent" />
-            <button type="button" onClick={exportCsv} disabled={total === 0}
+            {me?.user.role !== 'member' && <button type="button" onClick={exportCsv} disabled={total === 0}
               className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-ink disabled:cursor-not-allowed disabled:opacity-40">
               Export CSV
-            </button>
+            </button>}
           </div>
 
           <div className="mt-4 space-y-2 sm:hidden">
@@ -258,13 +272,13 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
               <button type="submit" disabled={busy} className="mt-3 rounded-xl bg-accent px-4 py-2 text-[14px] text-white disabled:opacity-50">Add lead</button>
             </form>
 
-            <div>
+            {me?.user.role !== 'member' && <div>
               <p className="text-[15px] font-medium">Import a CSV</p>
               <p className="mt-1 text-[13px] text-ink2">Header row, then one lead per line. Name, phone, email and value are matched automatically.</p>
               <textarea value={csv} onChange={(event) => setCsv(event.target.value)} rows={5} placeholder={'name,phone,email,value\nRavi Sharma,+919812345678,ravi@example.com,45000'}
                 className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent" />
               <button type="button" onClick={importCsv} disabled={busy} className="mt-3 rounded-xl border border-line px-4 py-2 text-[14px] text-ink disabled:opacity-50">Import</button>
-            </div>
+            </div>}
           </div>
         </section>
       )}
@@ -363,8 +377,6 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
           </div>
         </section>
       )}
-
-      {tab === 'settings' && <IntegrationSettings />}
 
       {open && (
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`Lead ${open.name}`}>

@@ -10,7 +10,7 @@ const nav = [
   { href: '/workspace/reports', label: 'Reports' },
   { href: '/workspace/automations', label: 'AI Automations', section: 'Growth' },
   { href: '/workspace/connectors', label: 'Integrations' },
-  { href: '/workspace/team', label: 'Team', section: 'Manage' },
+  { href: '/workspace/team', label: 'Team & access', section: 'Manage' },
   { href: '/workspace/settings', label: 'Settings' },
   { href: '/billing', label: 'Plan & billing' },
 ]
@@ -78,7 +78,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         <nav className="workspace-nav" aria-label="Workspace sections">
-          {nav.map((item) => {
+          {nav.filter((item) => {
+            const role = me?.user.role
+            if (role === 'member') return ['Inbox', 'Pipeline', 'Reports'].includes(item.label)
+            if (role === 'admin') return item.label !== 'Plan & billing'
+            return true
+          }).map((item) => {
             const active = isActive(item.href)
             return (
               <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
@@ -87,10 +92,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )
           })}
-          {isPlatformAdmin && <Link href="/platform" aria-current={pathname.startsWith('/platform') ? 'page' : undefined}><span className="nav-dot" aria-hidden="true" />Super Admin</Link>}
         </nav>
 
         <div className="workspace-sidebar-footer">
+          {isPlatformAdmin && <Link href="/platform" className="mb-4 flex items-center justify-between rounded-lg border border-[#d8cfbf] bg-[#f8f5ef] px-3 py-2.5 text-xs font-semibold text-[#665333] hover:bg-[#f0eade]">Open platform console <span aria-hidden="true">→</span></Link>}
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-sm font-bold text-accent">{initials}</div>
             <div className="min-w-0 flex-1">
@@ -110,6 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="ml-auto flex items-center gap-2">
             {loading ? <span className="text-xs text-ink3">Loading workspace…</span> : me && <span className="hidden text-xs text-ink3 sm:inline">{me.workspace.name}</span>}
+            {isPlatformAdmin && <Link href="/platform" className="rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-ink2 hover:bg-surface2">Platform console</Link>}
             <button type="button" onClick={signOut} className="rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium text-ink2 transition hover:bg-surface2 lg:hidden">Sign out</button>
           </div>
         </div>

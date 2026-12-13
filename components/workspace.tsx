@@ -81,7 +81,10 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
   }, [api])
   useEffect(() => { setOffset(0) }, [filter, search])
   useEffect(() => { loadLeads() }, [loadLeads])
-  useEffect(() => { loadConnectors(); loadKeys() }, [loadConnectors, loadKeys])
+  useEffect(() => {
+    loadConnectors()
+    if (me && me.user.role !== 'member') loadKeys()
+  }, [loadConnectors, loadKeys, me])
 
   const move = async (id: string, stage: string) => {
     await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id, stage }) })

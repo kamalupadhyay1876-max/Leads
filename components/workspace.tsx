@@ -80,6 +80,13 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
     })
   }, [api])
   useEffect(() => { setOffset(0) }, [filter, search])
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') void loadLeads() }
+    const timer = window.setInterval(refresh, 20000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
+  }, [loadLeads])
   useEffect(() => { loadLeads() }, [loadLeads])
   useEffect(() => {
     loadConnectors()

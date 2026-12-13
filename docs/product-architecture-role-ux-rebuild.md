@@ -213,3 +213,14 @@ Still required before merge/release:
 - Finish platform modules for user/operator management, plans/entitlements, usage/limits, operations/queue health and full business detail pages.
 - Complete page-by-page workspace redesign and audit every API route for role and tenant scope.
 - Do not merge or deploy this branch until the above checks are reviewed.
+
+Additional execution completed after the first status entry:
+
+- Rebuilt the Super Admin overview into distinct business, payment review, audit, merchant billing and global integration sections, with local business search and status filtering.
+- Added the missing platform audit-feed endpoint and exposed saved merchant settings to the platform overview.
+- Added workspace page headings for Inbox, Integrations and Settings.
+- Aligned Team UI with actual permissions: owner manages roles/removals, owner and admin can invite, admins can invite members only, and the UI no longer offers an unsupported owner-role assignment.
+- Fixed stale pipeline/report lead links by adding a workspace lead-detail deep-link flow and ID filtering to the lead API.
+- Added smoke-audit checks for platform route protection, legacy setup redirect, first-owner setup page and platform-only global credential endpoints.
+
+Validation is still pending; these changes must not be represented as production-ready until a complete build and runtime tests pass.

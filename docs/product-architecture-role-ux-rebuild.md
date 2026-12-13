@@ -224,3 +224,11 @@ Additional execution completed after the first status entry:
 - Added smoke-audit checks for platform route protection, legacy setup redirect, first-owner setup page and platform-only global credential endpoints.
 
 Validation is still pending; these changes must not be represented as production-ready until a complete build and runtime tests pass.
+
+Further role-boundary refinements:
+
+- Workspace members no longer request admin-only API-key or audit data during normal inbox loading.
+- Bulk CSV import and lead export are limited to workspace owners/admins in both UI and API; export events use a dedicated audit action.
+- The platform setup and console routes are excluded from search indexing.
+- Existing-owner claim login returns to the claim page using a fixed internal redirect allowlist.
+- Workspace role labels now distinguish Workspace owner, Workspace admin and Member in the Team UI.

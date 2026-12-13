@@ -36,6 +36,7 @@ type PlatformUser = {
   last_login_at: string | null
   disabled_at: string | null
   platform_role: string | null
+  isCurrent: boolean
   workspaces: { workspaceId: string; workspaceName: string; role: string }[]
 }
 type UsageRow = {
@@ -311,7 +312,7 @@ export default function PlatformPage() {
         <div className="mt-3 overflow-x-auto border-y border-line">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">
-              {['Business', 'Owner', 'Subscription', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
+              {['Business', 'Owner', 'Current plan', 'Assign plan', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
             </tr></thead>
             <tbody>
               {visibleWorkspaces.map(workspace => (
@@ -319,14 +320,78 @@ export default function PlatformPage() {
                   <td className="px-3 py-4"><p className="font-semibold text-[#201e19]">{workspace.name}</p><p className="mt-0.5 text-[11px] text-[#91897d]">{workspace.slug}</p></td>
                   <td className="px-3 py-4 text-xs text-[#625d53]">{workspace.owner_email || 'Not assigned'}</td>
                   <td className="px-3 py-4"><p className="text-xs font-semibold capitalize text-[#201e19]">{workspace.plan}</p><p className="mt-0.5 text-[11px] capitalize text-[#91897d]">{workspace.subscription_status}</p></td>
+                  <td className="px-3 py-4"><div className="flex items-center gap-2"><select aria-label={`Plan for ${workspace.name}`} value={planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free')} onChange={event => setPlanDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="free">Free</option><option value="starter">Starter</option><option value="growth">Growth</option><option value="business">Business</option></select><button type="button" disabled={busy} onClick={() => void assignPlan(workspace, planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free'))} className="rounded-md border border-line-strong px-2 py-1.5 text-[10px] font-semibold text-[#625d53] disabled:opacity-50">Save</button></div></td>
                   <td className="px-3 py-4"><span className="inline-flex items-center gap-2 text-xs capitalize text-[#625d53]"><span className={`h-1.5 w-1.5 rounded-full ${workspace.status === 'active' ? 'bg-[#66836c]' : 'bg-[#a77b53]'}`} />{workspace.status}</span></td>
                   <td className="px-3 py-4 text-right">{workspace.status !== 'closed' && <button type="button" disabled={busy} onClick={() => void setWorkspaceStatus(workspace)} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] hover:bg-white disabled:opacity-50">{workspace.status === 'active' ? 'Suspend' : 'Reactivate'}</button>}</td>
                 </tr>
               ))}
-              {visibleWorkspaces.length === 0 && <tr><td colSpan={5} className="px-3 py-10 text-center text-sm text-[#91897d]">No businesses match these filters.</td></tr>}
+              {visibleWorkspaces.length === 0 && <tr><td colSpan={6} className="px-3 py-10 text-center text-sm text-[#91897d]">No businesses match these filters.</td></tr>}
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section id="plans" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Commercial model</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Plans &amp; billing</h2>
+        <p className="mt-1 text-xs text-[#91897d]">Current monthly catalogue prices. Assign a plan from the Businesses table; all changes are audited with a reason.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[['Free', '₹0', 'free'], ['Starter', '₹499', 'starter'], ['Growth', '₹1,499', 'growth'], ['Business', '₹3,999', 'business']].map(([name, price, code]) => <div key={code} className="border-y border-line py-4"><p className="text-xs text-[#91897d]">{name}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-[#201e19]">{price}<span className="ml-1 text-xs font-normal text-[#91897d]">/ month</span></p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#91897d]">{code}</p></div>)}
+        </div>
+      </section>
+
+      <section id="users" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Identity &amp; access</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Users &amp; platform operators</h2>
+        <p className="mt-1 text-xs text-[#91897d]">Review account access across the platform. Platform roles are separate from each user’s workspace memberships.</p>
+        <input value={userSearch} onChange={event => setUserSearch(event.target.value)} placeholder="Search users by name or email" className="mt-4 min-h-10 w-full max-w-md rounded-lg border border-line-strong bg-white px-3 py-2 text-sm" />
+        <div className="mt-3 overflow-x-auto border-y border-line">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">{['User', 'Workspace memberships', 'Platform role', 'Account', 'Last sign-in', 'Access'].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>
+              {users.map(user => (
+                <tr key={user.id} className="border-b border-line last:border-0 hover:bg-white/70">
+                  <td className="px-3 py-4"><p className="text-xs font-semibold text-[#201e19]">{user.name}{user.isCurrent ? ' · You' : ''}</p><p className="mt-0.5 text-[11px] text-[#91897d]">{user.email}</p></td>
+                  <td className="px-3 py-4"><div className="space-y-1">{user.workspaces.length ? user.workspaces.map(workspace => <p key={workspace.workspaceId} className="text-[11px] text-[#625d53]">{workspace.workspaceName} <span className="text-[#91897d]">· {workspace.role}</span></p>) : <span className="text-[11px] text-[#91897d]">No workspace</span>}</div></td>
+                  <td className="px-3 py-4"><select aria-label={`Platform role for ${user.email}`} disabled={user.isCurrent || busy} value={user.platform_role || 'none'} onChange={event => void updatePlatformUser(user, 'platform_role', event.target.value as 'super_admin'|'support'|'none')} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px] disabled:opacity-50"><option value="none">No platform access</option><option value="support">Support</option><option value="super_admin">Super Admin</option></select></td>
+                  <td className="px-3 py-4"><span className={`text-xs ${user.disabled_at ? 'text-[#a33a31]' : 'text-[#66836c]'}`}>{user.disabled_at ? 'Disabled' : 'Active'}</span></td>
+                  <td className="px-3 py-4 text-[11px] text-[#91897d]">{user.last_login_at ? dateTime(user.last_login_at) : 'Never'}</td>
+                  <td className="px-3 py-4">{!user.isCurrent && <button type="button" disabled={busy} onClick={() => void updatePlatformUser(user, user.disabled_at ? 'enable' : 'disable')} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] disabled:opacity-50">{user.disabled_at ? 'Enable' : 'Disable'}</button>}</td>
+                </tr>
+              ))}
+              {users.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-sm text-[#91897d]">No users found.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="usage" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Service usage</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Workspace usage</h2>
+        <p className="mt-1 text-xs text-[#91897d]">Actual counts from the database; these are not yet enforced quotas.</p>
+        <div className="mt-4 overflow-x-auto border-y border-line">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">{['Workspace', 'Plan', 'Users', 'Leads', 'Conversations', 'Automation events'].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>
+              {usage.map(row => <tr key={row.id} className="border-b border-line last:border-0"><td className="px-3 py-3"><p className="text-xs font-semibold text-[#201e19]">{row.name}</p><p className="text-[10px] text-[#91897d]">{row.slug}</p></td><td className="px-3 py-3 text-xs capitalize">{row.plan} · {row.subscription_status}</td><td className="px-3 py-3 text-xs tabular-nums">{row.users}</td><td className="px-3 py-3 text-xs tabular-nums">{row.leads}</td><td className="px-3 py-3 text-xs tabular-nums">{row.conversations}</td><td className="px-3 py-3 text-xs tabular-nums">{row.automation_events}</td></tr>)}
+              {usage.length === 0 && <tr><td colSpan={6} className="px-3 py-8 text-center text-sm text-[#91897d]">No usage data available.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="operations" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Reliability</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Automation operations</h2>
+        <p className="mt-1 text-xs text-[#91897d]">Queue visibility for inbound automation events. Scheduler heartbeat and provider delivery reconciliation are not yet available.</p>
+        {operations && <>
+          <div className="mt-4 grid grid-cols-2 gap-4 border-y border-line py-4 sm:grid-cols-4">
+            {[['Pending', operations.summary.pending], ['Failed', operations.summary.failed], ['Processed · 24h', operations.summary.processed_24h], ['Last processed', operations.summary.last_processed_at ? dateTime(operations.summary.last_processed_at) : '—']].map(([label, value]) => <div key={String(label)}><p className="text-[10px] text-[#91897d]">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#201e19]">{value}</p></div>)}
+          </div>
+          <div className="mt-4"><h3 className="text-xs font-semibold text-[#201e19]">Queue by status</h3><div className="mt-2 flex flex-wrap gap-2">{operations.queue.map(item => <span key={item.processing_status} className="rounded-md border border-line px-3 py-2 text-xs text-[#625d53]">{item.processing_status}: <strong>{item.count}</strong></span>)}</div></div>
+          <div className="mt-6"><h3 className="text-xs font-semibold text-[#201e19]">Recent failed events</h3><div className="mt-2 divide-y divide-line border-y border-line">{operations.failures.length === 0 && <p className="py-5 text-sm text-[#91897d]">No failed automation events.</p>}{operations.failures.map(failure => <div key={failure.id} className="py-3"><p className="text-xs font-semibold text-[#201e19]">{failure.workspace_name || 'Unknown workspace'} · {failure.channel} · {failure.event_type}</p><p className="mt-1 text-[11px] text-[#a33a31]">{failure.last_error || 'No error detail recorded'} · attempts {failure.attempt_count}</p><p className="mt-1 text-[10px] text-[#91897d]">{dateTime(failure.created_at)}</p></div>)}</div></div>
+        </>}
+        {!operations && <p className="mt-4 text-sm text-[#91897d]">Operations data is unavailable.</p>}
       </section>
 
       <section id="payments" className="scroll-mt-8 border-t border-line pt-8">

@@ -239,6 +239,29 @@ export default function PlatformPage() {
     await load()
   }
 
+  async function retryFailedEvent(eventId: string, workspaceName: string | null) {
+    const reason = window.prompt('Why are you retrying this failed event for ' + (workspaceName || 'this workspace') + '?')?.trim() || ''
+    if (reason.length < 5) {
+      setNotice('Retry cancelled. A clear reason is required.')
+      return
+    }
+    if (!window.confirm('Requeue this failed automation event?')) return
+    setBusy(true)
+    const response = await fetch('/api/platform/operations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId, reason }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'Could not requeue this event.')
+      return
+    }
+    setNotice('Event queued for retry. It will run when the worker is available.')
+    await load()
+  }
+
   async function saveBilling(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
@@ -389,7 +412,7 @@ export default function PlatformPage() {
             {[['Pending', operations.summary.pending], ['Failed', operations.summary.failed], ['Processed · 24h', operations.summary.processed_24h], ['Last processed', operations.summary.last_processed_at ? dateTime(operations.summary.last_processed_at) : '—']].map(([label, value]) => <div key={String(label)}><p className="text-[10px] text-[#91897d]">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#201e19]">{value}</p></div>)}
           </div>
           <div className="mt-4"><h3 className="text-xs font-semibold text-[#201e19]">Queue by status</h3><div className="mt-2 flex flex-wrap gap-2">{operations.queue.map(item => <span key={item.processing_status} className="rounded-md border border-line px-3 py-2 text-xs text-[#625d53]">{item.processing_status}: <strong>{item.count}</strong></span>)}</div></div>
-          <div className="mt-6"><h3 className="text-xs font-semibold text-[#201e19]">Recent failed events</h3><div className="mt-2 divide-y divide-line border-y border-line">{operations.failures.length === 0 && <p className="py-5 text-sm text-[#91897d]">No failed automation events.</p>}{operations.failures.map(failure => <div key={failure.id} className="py-3"><p className="text-xs font-semibold text-[#201e19]">{failure.workspace_name || 'Unknown workspace'} · {failure.channel} · {failure.event_type}</p><p className="mt-1 text-[11px] text-[#a33a31]">{failure.last_error || 'No error detail recorded'} · attempts {failure.attempt_count}</p><p className="mt-1 text-[10px] text-[#91897d]">{dateTime(failure.created_at)}</p></div>)}</div></div>
+          <div className="mt-6"><h3 className="text-xs font-semibold text-[#201e19]">Recent failed events</h3><div className="mt-2 divide-y divide-line border-y border-line">{operations.failures.length === 0 && <p className="py-5 text-sm text-[#91897d]">No failed automation events.</p>}{operations.failures.map(failure => <div key={failure.id} className="flex flex-wrap items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-xs font-semibold text-[#201e19]">{failure.workspace_name || 'Unknown workspace'} · {failure.channel} · {failure.event_type}</p><p className="mt-1 break-words text-[11px] text-[#a33a31]">{failure.last_error || 'No error detail recorded'} · attempts {failure.attempt_count}</p><p className="mt-1 text-[10px] text-[#91897d]">{dateTime(failure.created_at)}</p></div><button type="button" disabled={busy} onClick={() => void retryFailedEvent(failure.id, failure.workspace_name)} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] disabled:opacity-50">Requeue</button></div>)}</div></div>
         </>}
         {!operations && <p className="mt-4 text-sm text-[#91897d]">Operations data is unavailable.</p>}
       </section>

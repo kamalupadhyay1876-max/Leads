@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return fail(422, 'invalid_setup', 'Enter a valid name, email, password (12+ characters) and setup code.')
   const data = parsed.data
   const secret = process.env.BOOTSTRAP_TOKEN ?? ''
-  if (!secret || !timingSafeEqualStr(data.bootstrapCode, secret)) {
+  if (secret.length < 32 || !timingSafeEqualStr(data.bootstrapCode, secret)) {
     return fail(403, 'invalid_bootstrap', 'The one-time platform setup code is incorrect.')
   }
 

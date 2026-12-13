@@ -183,6 +183,11 @@ ok('every workspace route is protected, not just the root', noDb ? pipelineRedir
 const platformRedirect = await callNoFollow('/platform')
 ok('the platform console has its own server-side access guard', [307, 302, 303].includes(platformRedirect.status) && (platformRedirect.headers.get('location') ?? '').includes('/login'), `${platformRedirect.status} → ${platformRedirect.headers.get('location') ?? ''}`)
 
+for (const route of ['/platform/businesses', '/platform/users', '/platform/plans', '/platform/usage', '/platform/operations', '/platform/payments', '/platform/audit', '/platform/settings', '/platform/integrations']) {
+  const response = await callNoFollow(route)
+  ok(`platform section ${route} has its own protected route`, [307, 302, 303].includes(response.status) && (response.headers.get('location') ?? '').includes('/login'), `${response.status} → ${response.headers.get('location') ?? ''}`)
+}
+
 const legacySetupRedirect = await callNoFollow('/setup')
 ok('legacy setup routes to the dedicated platform-owner setup', [307, 302, 303].includes(legacySetupRedirect.status) && (legacySetupRedirect.headers.get('location') ?? '').includes('/setup/platform'), `${legacySetupRedirect.status} → ${legacySetupRedirect.headers.get('location') ?? ''}`)
 

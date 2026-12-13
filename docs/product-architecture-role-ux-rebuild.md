@@ -189,3 +189,27 @@ Use a setup checklist with saved progress and a persistent “continue setup” 
 - OWASP Developer Guide — Enforce Access Controls: https://devguide.owasp.org/en/04-design/02-web-app-checklist/07-access-controls/
 - AWS SaaS Lens — Tenant Isolation: https://wa.aws.amazon.com/saas.question.SEC_2.en.html
 - AWS SaaS Lens — Identity and Access Management: https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/identity-and-access-management.html
+
+## 11. Implementation status (current branch)
+
+Implemented in the current working branch; not yet merged or deployed:
+
+- Dedicated platform-only identity resolver, independent from workspace membership.
+- Workspace session resolver still requires an active membership and chooses the session's active workspace safely.
+- Account-level login supports platform-only Super Admin users and routes Super Admin to the platform console.
+- New one-time `/setup/platform` flow creates a Super Admin user without creating a customer workspace; requires a 32+ character server-side `BOOTSTRAP_TOKEN`, rate limiting and an advisory transaction lock.
+- Existing trusted workspace owner migration flow at `/setup/platform/claim`; it shares the same advisory lock and is rate-limited.
+- Legacy mixed first-admin signup route now returns a retirement response; old `/setup` redirects to the new dedicated setup route.
+- `/platform` has a separate dark-rail PlatformShell and a server-side Super Admin layout guard.
+- Workspace navigation hides owner/admin-only sections from members and moves the platform-console switch out of tenant navigation.
+- Team, connectors, API-key, audit, billing and assistant-management APIs have additional role gates; owner-only billing is enforced in both page layout and API.
+- Global Meta/email/Redis app credentials are now managed only by Super Admin and rendered in the platform console; workspace connector secrets remain tenant-scoped.
+- The initial visual refresh uses warm ivory, charcoal and muted brass, with decorative landing-page glow removed.
+
+Still required before merge/release:
+- Run TypeScript, production build and security smoke audit against the complete branch.
+- Add automated tests for the new identity resolver, first-admin race, platform-only login, existing-owner claim, workspace membership denial and role matrix.
+- Browser-test all core journeys on desktop and Android-sized viewports.
+- Finish platform modules for user/operator management, plans/entitlements, usage/limits, operations/queue health and full business detail pages.
+- Complete page-by-page workspace redesign and audit every API route for role and tenant scope.
+- Do not merge or deploy this branch until the above checks are reviewed.

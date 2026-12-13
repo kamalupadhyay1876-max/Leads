@@ -47,7 +47,7 @@ export default function ExistingOwnerClaimPage() {
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#201e19]">Claim the first Super Admin role</h1>
         <p className="mt-2 text-sm leading-6 text-[#625d53]">Use this only when migrating an existing trusted LEads owner account. The workspace owner role remains separate; this adds a distinct platform role to the same identity.</p>
         {identity === 'checking' && <p className="mt-5 text-sm text-[#91897d]">Checking your sign-in…</p>}
-        {identity === 'signed_out' && <p className="mt-5 rounded-lg bg-[#f8f5ef] p-3 text-sm text-[#625d53]">Sign in with the existing owner account first, then return here. <Link href="/login" className="font-semibold underline">Sign in</Link>.</p>}
+        {identity === 'signed_out' && <p className="mt-5 rounded-lg bg-[#f8f5ef] p-3 text-sm text-[#625d53]">Sign in with the existing owner account first, then return here. <Link href="/login?next=/setup/platform/claim" className="font-semibold underline">Sign in</Link>.</p>}
         {identity === 'no_workspace' && <p className="mt-5 rounded-lg bg-[#f8f5ef] p-3 text-sm text-[#625d53]">This migration path requires an existing workspace owner account. For a platform-only account, use <Link href="/setup/platform" className="font-semibold underline">first-time platform setup</Link>.</p>}
         {identity === 'ready' && <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block text-xs font-semibold text-[#625d53]">One-time platform setup code<input required type="password" value={code} onChange={e=>setCode(e.target.value)} autoComplete="off" className="mt-1.5 w-full rounded-lg border border-[#d8cfbf] bg-white px-3 py-3 text-sm text-[#201e19]" /></label>

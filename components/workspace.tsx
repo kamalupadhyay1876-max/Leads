@@ -71,6 +71,14 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
   useEffect(() => {
     api('/api/auth').then((data) => { if (data) setMe(data) })
   }, [api])
+  useEffect(() => {
+    const leadId = new URLSearchParams(window.location.search).get('leadId')
+    if (!leadId) return
+    api(`/api/leads?id=${encodeURIComponent(leadId)}&limit=1`).then((data) => {
+      const lead = data?.items?.[0] as Lead | undefined
+      if (lead) setOpen(lead)
+    })
+  }, [api])
   useEffect(() => { setOffset(0) }, [filter, search])
   useEffect(() => { loadLeads() }, [loadLeads])
   useEffect(() => { loadConnectors(); loadKeys() }, [loadConnectors, loadKeys])

@@ -36,7 +36,7 @@ export async function PATCH(req: Request) {
     const planCode = body.planCode
     const subscriptionStatus = body.subscriptionStatus ?? 'active'
     const reason = body.reason?.trim() ?? ''
-    if (!body.workspaceId || typeof planCode !== 'string' || !Object.prototype.hasOwnProperty.call(PLAN_PRICES, planCode) || !['trialing','active','past_due','cancelled','suspended'].includes(subscriptionStatus) || reason.length < 5) {
+    if (!body.workspaceId || typeof planCode !== 'string' || !Object.prototype.hasOwnProperty.call(PLAN_PRICES, planCode) || !['trialing','active','past_due','pending','cancelled','suspended'].includes(subscriptionStatus) || reason.length < 5) {
       return fail(422, 'invalid_subscription_change', 'Choose a valid plan, subscription status and a reason of at least 5 characters.')
     }
     const updated = await tx(async client => {

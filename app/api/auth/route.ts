@@ -9,9 +9,6 @@ import { authSchema } from '@/lib/validate'
 
 export const dynamic = 'force-dynamic'
 
-// A fixed, app-wide advisory lock serializes first-account creation across all app instances.
-const BOOTSTRAP_LOCK = 73190421
-
 export async function POST(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked

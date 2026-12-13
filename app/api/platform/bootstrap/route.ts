@@ -11,7 +11,8 @@ export async function POST(req:Request){
  const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in first.')
  const b=await req.json().catch(()=>null) as {bootstrapCode?:string}|null
  const secret=process.env.BOOTSTRAP_TOKEN??''
- if(secret.length<32||!b?.bootstrapCode||!timingSafeEqualStr(b.bootstrapCode,secret))return fail(403,'invalid_bootstrap','The one-time platform bootstrap code is incorrect.')
+ if(secret.length<32)return fail(503,'bootstrap_unavailable','Set a 32+ character BOOTSTRAP_TOKEN in Railway Variables before platform setup.')
+ if(!b?.bootstrapCode||!timingSafeEqualStr(b.bootstrapCode,secret))return fail(403,'invalid_bootstrap','The one-time platform bootstrap code is incorrect.')
  const claimed=await tx(async c=>{
   await c.query('select pg_advisory_xact_lock($1)',[PLATFORM_BOOTSTRAP_LOCK])
   const count=await c.query('select count(*)::int as count from platform_admins')

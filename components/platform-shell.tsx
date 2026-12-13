@@ -2,21 +2,19 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
 
 const items = [
-  { href: '/platform', label: 'Overview', anchor: '' },
-  { href: '/platform#businesses', label: 'Businesses', anchor: 'businesses' },
-  { href: '/platform#users', label: 'Users & access', anchor: 'users' },
-  { href: '/platform#plans', label: 'Plans & billing', anchor: 'plans' },
-  { href: '/platform#usage', label: 'Usage', anchor: 'usage' },
-  { href: '/platform#operations', label: 'Operations', anchor: 'operations' },
-  { href: '/platform#payments', label: 'Payment review', anchor: 'payments' },
-  { href: '/platform#audit', label: 'Audit trail', anchor: 'audit' },
-  { href: '/platform#settings', label: 'Platform settings', anchor: 'settings' },
-  { href: '/platform#integrations', label: 'Global integrations', anchor: 'integrations' },
+  { href: '/platform', label: 'Overview' },
+  { href: '/platform/businesses', label: 'Businesses' },
+  { href: '/platform/users', label: 'Users & access' },
+  { href: '/platform/plans', label: 'Plans & billing' },
+  { href: '/platform/usage', label: 'Usage' },
+  { href: '/platform/operations', label: 'Operations' },
+  { href: '/platform/payments', label: 'Payment review' },
+  { href: '/platform/audit', label: 'Audit trail' },
+  { href: '/platform/settings', label: 'Platform settings' },
+  { href: '/platform/integrations', label: 'Global integrations' },
 ]
-
 export function PlatformShell({ children, email, name, role, workspaceAvailable }: {
   children: React.ReactNode
   email: string
@@ -26,14 +24,6 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [activeAnchor, setActiveAnchor] = useState('')
-
-  useEffect(() => {
-    const sync = () => setActiveAnchor(window.location.hash.slice(1))
-    sync()
-    window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
-  }, [pathname])
 
   async function signOut() {
     await fetch('/api/auth', {
@@ -61,7 +51,7 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
         </div>
         <nav aria-label="Platform navigation" className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-3 lg:py-6">
           {items.map((item, index) => {
-            const active = index === 0 ? pathname === '/platform' && !activeAnchor : pathname === '/platform' && activeAnchor === item.anchor
+            const active = pathname === item.href
             return (
               <Link key={item.href} href={item.href}
                 aria-current={active ? 'page' : undefined}

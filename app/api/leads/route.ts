@@ -26,8 +26,8 @@ export async function GET(req: Request) {
 
   const filters: string[] = ['workspace_id = $1']
   const values: unknown[] = [session.workspaceId]
-  if (parsed.data.id) { values.push(parsed.data.id); filters.push(`id = ${values.length}`) }
-  if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = ${values.length}`) }
+  if (parsed.data.id) { values.push(parsed.data.id); filters.push(`id = $${values.length}`) }
+  if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = $${values.length}`) }
   if (parsed.data.source) { values.push(parsed.data.source); filters.push(`source = $${values.length}`) }
   if (parsed.data.search) {
     values.push(`%${parsed.data.search.toLowerCase()}%`)

@@ -11,6 +11,8 @@ export function Team() {
   const [invites, setInvites] = useState<Invite[]>([])
   const [you, setYou] = useState('')
   const [canManage, setCanManage] = useState(false)
+  const [canInvite, setCanInvite] = useState(false)
+  const [canInviteAdmin, setCanInviteAdmin] = useState(false)
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('member')
   const [link, setLink] = useState('')
@@ -22,7 +24,7 @@ export function Team() {
     if (response.status === 401) { window.location.href = '/login'; return }
     const data = await response.json().catch(() => null)
     if (!data) return
-    setMembers(data.members ?? []); setInvites(data.invites ?? []); setYou(data.you ?? ''); setCanManage(Boolean(data.canManage))
+    setMembers(data.members ?? []); setInvites(data.invites ?? []); setYou(data.you ?? ''); setCanManage(Boolean(data.canManage)); setCanInvite(Boolean(data.canInvite)); setCanInviteAdmin(Boolean(data.canInviteAdmin))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -72,7 +74,7 @@ export function Team() {
               {canManage && member.id !== you ? (
                 <div className="flex items-center gap-3">
                   <select value={member.role} onChange={(event) => changeRole(member.id, event.target.value)} className="rounded-lg border border-line bg-surface px-2 py-1 text-[13px] capitalize">
-                    {['admin', 'member', 'owner'].map((option) => <option key={option} value={option}>{option}</option>)}
+                    {['admin', 'member'].map((option) => <option key={option} value={option}>{option}</option>)}
                   </select>
                   <button type="button" onClick={() => removeMember(member.id)} className="text-[13px] text-danger">Remove</button>
                 </div>
@@ -84,16 +86,20 @@ export function Team() {
         </ul>
       </section>
 
-      {canManage && (
+      {canInvite && (
         <section className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
             <h2 className="text-[13px] uppercase tracking-wide text-ink3">Invite someone</h2>
             <form onSubmit={invite} className="mt-3 space-y-3">
               <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="their@email.com" className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] outline-none focus:border-accent" />
-              <select value={role} onChange={(event) => setRole(event.target.value)} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] capitalize">
-                <option value="member">member — works the inbox</option>
-                <option value="admin">admin — can invite and edit</option>
-              </select>
+              {canInviteAdmin ? (
+                <select value={role} onChange={(event) => setRole(event.target.value)} className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[14px] capitalize">
+                  <option value="member">member — works the inbox</option>
+                  <option value="admin">admin — manages workspace operations</option>
+                </select>
+              ) : (
+                <p className="rounded-lg border border-line bg-paper px-3 py-2 text-[13px] text-ink2">Invite role: Member</p>
+              )}
               <button type="submit" disabled={busy} className="rounded-xl bg-accent px-4 py-2 text-[14px] text-white disabled:opacity-50">Create invite link</button>
             </form>
             {link && (
@@ -102,7 +108,7 @@ export function Team() {
                 <p className="mt-1 break-all font-mono text-[12px] text-ink">{link}</p>
               </div>
             )}
-            <p className="mt-2 text-[12px] text-ink3">No email is sent from here — copy the link and send it yourself.</p>
+            <p className="mt-2 text-[12px] text-ink3">An invitation email is sent to the address. You can also copy the one-time link.</p>
           </div>
 
           <div>
@@ -115,7 +121,7 @@ export function Team() {
                       <p className="text-[13px] text-ink">{invite.email}</p>
                       <p className="text-[12px] capitalize text-ink3">{invite.role} · expires {new Date(invite.expires_at).toLocaleDateString('en-IN')}</p>
                     </div>
-                    <button type="button" onClick={() => removeInvite(invite.id)} className="text-[13px] text-danger">Cancel</button>
+                    {canManage && <button type="button" onClick={() => removeInvite(invite.id)} className="text-[13px] text-danger">Cancel</button>}
                   </li>
                 ))}
               </ul>

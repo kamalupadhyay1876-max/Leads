@@ -1,6 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { timingSafeEqualStr } from '@/lib/crypto'
-import { one,q,tx } from '@/lib/db'
+import { tx } from '@/lib/db'
 import { clientIp,fail,guard,json } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 export const dynamic='force-dynamic'

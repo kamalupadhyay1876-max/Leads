@@ -8,6 +8,7 @@ const schema=z.object({botId:z.string().uuid(),question:z.string().trim().min(2)
 export async function GET(req:Request) {
   const session=await getSession().catch(()=>null)
   if(!session)return fail(401,'unauthorised','Sign in first.')
+  if(!['owner','admin'].includes(session.role))return fail(403,'forbidden','Workspace admin required.')
   const botId=new URL(req.url).searchParams.get('botId')??''
   if(!z.string().uuid().safeParse(botId).success)return fail(422,'invalid_bot','A valid automation is required.')
   const bot=await one('select id from automation_bots where id=$1 and workspace_id=$2',[botId,session.workspaceId])

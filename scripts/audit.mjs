@@ -180,6 +180,24 @@ if (noDb) {
 const pipelineRedirect = await callNoFollow('/workspace/pipeline')
 ok('every workspace route is protected, not just the root', noDb ? pipelineRedirect.status === 200 : [307, 302, 303].includes(pipelineRedirect.status), `${pipelineRedirect.status}${noDb ? ' (configuration screen)' : ''}`)
 
+const platformRedirect = await callNoFollow('/platform')
+ok('the platform console has its own server-side access guard', [307, 302, 303].includes(platformRedirect.status) && (platformRedirect.headers.get('location') ?? '').includes('/login'), `${platformRedirect.status} → ${platformRedirect.headers.get('location') ?? ''}`)
+
+const legacySetupRedirect = await callNoFollow('/setup')
+ok('legacy setup routes to the dedicated platform-owner setup', [307, 302, 303].includes(legacySetupRedirect.status) && (legacySetupRedirect.headers.get('location') ?? '').includes('/setup/platform'), `${legacySetupRedirect.status} → ${legacySetupRedirect.headers.get('location') ?? ''}`)
+
+const platformSetupPage = await call('/setup/platform')
+ok('the one-time platform-owner setup page is available', platformSetupPage.status === 200 && platformSetupPage.body.includes('Create the platform owner account'), String(platformSetupPage.status))
+
+const platformApiGuard = await call('/api/platform')
+ok('platform data requires a Super Admin identity', platformApiGuard.status === 403, String(platformApiGuard.status))
+
+const platformAuditGuard = await call('/api/platform/audit')
+ok('platform audit data requires a Super Admin identity', platformAuditGuard.status === 403, String(platformAuditGuard.status))
+
+const globalCredentialGuard = await call('/api/admin/integrations')
+ok('global provider credentials require a platform Super Admin', globalCredentialGuard.status === 403, String(globalCredentialGuard.status))
+
 const joinGuard = await call('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"token":"x"}' })
 ok('accepting an invite needs a session', joinGuard.status === 401, String(joinGuard.status))
 

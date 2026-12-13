@@ -195,6 +195,18 @@ ok('platform data requires a Super Admin identity', platformApiGuard.status === 
 const platformAuditGuard = await call('/api/platform/audit')
 ok('platform audit data requires a Super Admin identity', platformAuditGuard.status === 403, String(platformAuditGuard.status))
 
+const platformUsersGuard = await call('/api/platform/users')
+ok('platform user directory requires a Super Admin identity', platformUsersGuard.status === 403, String(platformUsersGuard.status))
+
+const platformUsageGuard = await call('/api/platform/usage')
+ok('cross-tenant usage metrics require a Super Admin identity', platformUsageGuard.status === 403, String(platformUsageGuard.status))
+
+const platformOperationsGuard = await call('/api/platform/operations')
+ok('automation operations data requires a Super Admin identity', platformOperationsGuard.status === 403, String(platformOperationsGuard.status))
+
+const platformRetryGuard = await call('/api/platform/operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"eventId":"00000000-0000-4000-8000-000000000000","reason":"test retry"}' })
+ok('automation event requeue requires a Super Admin identity', platformRetryGuard.status === 403, String(platformRetryGuard.status))
+
 const globalCredentialGuard = await call('/api/admin/integrations')
 ok('global provider credentials require a platform Super Admin', globalCredentialGuard.status === 403, String(globalCredentialGuard.status))
 

@@ -25,7 +25,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) { setErrors(data?.error?.fields ?? {}); setMessage(data?.error?.message ?? 'That did not work. Please check your details and try again.'); return }
-      router.push(data.redirectTo ?? '/workspace')
+      const requestedNext = new URLSearchParams(window.location.search).get('next')
+      const safeNext = requestedNext && requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : null
+      router.push(safeNext ?? data.redirectTo ?? '/workspace')
       router.refresh()
     } catch {
       setMessage('Could not reach LEads. Check your connection and try again.')

@@ -5,6 +5,7 @@ import { fail,guard,json } from '@/lib/http'
 import { sendMail } from '@/lib/mailer'
 export const dynamic='force-dynamic'
 export async function GET(){const s=await getSession().catch(()=>null);if(!s)return fail(401,'unauthorised','Sign in.')
+ if(!['owner','admin'].includes(s.role))return fail(403,'forbidden','Workspace admin required.')
  const members=await q('select u.id,u.name,u.email,m.role,u.created_at,u.last_login_at from memberships m join users u on u.id=m.user_id where m.workspace_id=$1 order by m.created_at asc',[s.workspaceId])
  const invites=await q('select id,email,role,created_at,expires_at from invites where workspace_id=$1 and accepted_at is null and expires_at>now() order by created_at desc',[s.workspaceId])
  return json({members,invites,you:s.userId,canManage:s.role==='owner',privateMode:false})}
@@ -12,6 +13,7 @@ export async function POST(req:Request){const blocked=guard(req);if(blocked)retu
  if(!['owner','admin'].includes(s.role))return fail(403,'forbidden','Workspace admin required.')
  const b=await req.json().catch(()=>null) as {email?:string;role?:string}|null;const email=b?.email?.trim().toLowerCase()
  if(!b||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['admin','member'].includes(b.role??''))return fail(422,'invalid_invite','Enter a valid email and choose admin or member.')
+ if(s.role==='admin'&&b.role==='admin')return fail(403,'owner_required','Only the workspace owner can invite another admin.')
  const exists=await one('select 1 from memberships m join users u on u.id=m.user_id where m.workspace_id=$1 and lower(u.email)=$2',[s.workspaceId,email]);if(exists)return fail(409,'already_member','This person is already in the workspace.')
  const token=newToken();const invite=await one<{id:string}>("insert into invites(workspace_id,email,role,token_hash,invited_by,expires_at) values($1,$2,$3,$4,$5,now()+interval '7 days') on conflict do nothing returning id",[s.workspaceId,email,b.role,hashToken(token),s.userId])
  if(!invite)return fail(409,'invite_exists','An active invitation already exists for this email.')

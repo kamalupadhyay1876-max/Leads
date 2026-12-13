@@ -25,7 +25,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) { setErrors(data?.error?.fields ?? {}); setMessage(data?.error?.message ?? 'That did not work. Please check your details and try again.'); return }
-      router.push('/workspace')
+      router.push(data.redirectTo ?? '/workspace')
       router.refresh()
     } catch {
       setMessage('Could not reach LEads. Check your connection and try again.')

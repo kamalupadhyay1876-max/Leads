@@ -8,7 +8,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   const params = await searchParams
   const token = (Array.isArray(params.token) ? params.token[0] : params.token) ?? ''
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6">
+    <main className="auth-page-glow flex min-h-screen w-full flex-col items-center justify-center px-5 py-12">
       {token ? <ResetForm token={token} /> : (
         <>
           <h1 className="text-[22px] font-medium tracking-tight">That link is incomplete</h1>

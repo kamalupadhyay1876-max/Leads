@@ -2,11 +2,17 @@ import Link from 'next/link'
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6">
-      <p className="text-[13px] text-ink3">404</p>
-      <h1 className="mt-1 text-[22px] font-medium tracking-tight">That page does not exist</h1>
-      <p className="mt-2 text-[14px] leading-relaxed text-ink2">If you followed a link to a lead or a connector, it may have been deleted.</p>
-      <p className="mt-5 text-[13px]"><Link href="/app" className="underline">Inbox</Link> · <Link href="/" className="underline">Home</Link> · <Link href="/help" className="underline">Getting started</Link></p>
+    <main className="auth-page-glow flex min-h-screen items-center justify-center px-5 py-12">
+      <section className="surface-card w-full max-w-lg p-7 sm:p-9">
+        <p className="muted-label">Error · 404</p>
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight">We can’t find that page.</h1>
+        <p className="mt-3 text-sm leading-6 text-ink2">The link may be outdated, or the lead or connector may have been removed.</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Link href="/workspace" className="rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white">Open inbox</Link>
+          <Link href="/" className="rounded-xl border border-line px-4 py-3 text-sm font-semibold text-ink">Go to home</Link>
+          <Link href="/help" className="rounded-xl px-4 py-3 text-sm font-semibold text-accent">Help centre</Link>
+        </div>
+      </section>
     </main>
   )
 }

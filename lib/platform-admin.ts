@@ -1,11 +1,11 @@
-import { getSession } from '@/lib/auth'
+import { getIdentity } from '@/lib/auth'
 import { one } from '@/lib/db'
 
 export async function getPlatformAdmin() {
-  const session = await getSession().catch(() => null)
-  if (!session) return null
+  const identity = await getIdentity().catch(() => null)
+  if (!identity) return null
   const row = await one<{ role: 'super_admin' | 'support' }>(
-    'select role from platform_admins where user_id = $1', [session.userId],
+    'select role from platform_admins where user_id = $1', [identity.userId],
   )
-  return row ? { userId: session.userId, email: session.email, role: row.role } : null
+  return row ? { userId: identity.userId, email: identity.email, name: identity.name, role: row.role } : null
 }

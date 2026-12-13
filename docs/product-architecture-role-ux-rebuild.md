@@ -239,3 +239,7 @@ Platform operations modules now implemented in this branch:
 - Platform plan catalogue display and audited subscription plan/status assignment per workspace.
 - Tenant usage view with actual database counts for users, leads, conversations and automation events. These are informational counts, not quota enforcement.
 - Automation operations view with queue counts, pending/failed/processed activity and recent failed events. It explicitly does not claim scheduler heartbeat or provider delivery reconciliation that is not yet implemented.
+
+Additional platform operations:
+
+- Added a manual failed-event requeue action. It only transitions events still marked failed, writes the requeue and platform audit record atomically, and requires a reason. The UI states that processing still depends on an available worker; this is not represented as a scheduler or provider-delivery fix.

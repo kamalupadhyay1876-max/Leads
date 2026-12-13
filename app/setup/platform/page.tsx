@@ -72,7 +72,7 @@ export default function PlatformSetupPage() {
           </form>}
           <p className="mt-6 border-t border-[#e8e1d5] pt-4 text-xs leading-5 text-[#91897d]">This setup can be completed only once. Additional platform operators must be invited from the platform console.</p>
         </div>
-        <p className="mt-5 text-center text-[11px] text-[#91897d]">Already have a workspace account? <Link href="/login" className="font-semibold text-[#665333] underline">Sign in</Link> and use the existing-owner claim flow.</p>
+        <p className="mt-5 text-center text-[11px] text-[#91897d]">Already have a workspace account? <Link href="/setup/platform/claim" className="font-semibold text-[#665333] underline">Use the existing-owner claim flow</Link>.</p>
       </section>
     </main>
   )

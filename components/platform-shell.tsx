@@ -47,7 +47,7 @@ export function PlatformShell({ children, email, name, role, workspaceAvailable 
         </div>
         <nav aria-label="Platform navigation" className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-3 lg:py-6">
           {items.map((item, index) => {
-            const active = index === 0 ? pathname === '/platform' : pathname === '/platform'
+            const active = index === 0 && pathname === '/platform'
             return (
               <Link key={item.href} href={item.href}
                 aria-current={active ? 'page' : undefined}

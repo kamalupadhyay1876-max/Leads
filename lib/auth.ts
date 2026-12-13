@@ -6,11 +6,14 @@ export const COOKIE = 'leads_session'
 const IDLE_MS = 1000 * 60 * 60 * 12
 const ABSOLUTE_MS = 1000 * 60 * 60 * 24 * 30
 
-export type Session = {
+export type IdentitySession = {
   sessionId: string
   userId: string
   email: string
   name: string
+}
+
+export type Session = IdentitySession & {
   workspaceId: string
   workspaceName: string
   role: string
@@ -27,34 +30,57 @@ export async function createSession(userId: string, meta: { ip: string; userAgen
   return { token, expires }
 }
 
-/** Every protected route resolves identity and workspace status from the database. */
-export async function getSession(): Promise<Session | null> {
+/**
+ * Resolve the authenticated person independently of any customer workspace.
+ * Platform operators may intentionally have no workspace membership.
+ */
+export async function getIdentity(): Promise<IdentitySession | null> {
   const jar = await cookies()
   const token = jar.get(COOKIE)?.value
   if (!token) return null
   const row = await one<{
-    session_id: string; user_id: string; email: string; name: string
-    workspace_id: string; workspace_name: string; role: string
-    disabled_at: string | null; workspace_status: string
+    session_id: string; user_id: string; email: string; name: string; disabled_at: string | null
   }>(
-    `select s.id as session_id,u.id as user_id,u.email,u.name,w.id as workspace_id,w.name as workspace_name,
-            m.role,u.disabled_at,w.status as workspace_status
+    `select s.id as session_id,u.id as user_id,u.email,u.name,u.disabled_at
        from sessions s join users u on u.id=s.user_id
-       join memberships m on m.user_id=u.id and m.workspace_id=coalesce(
-         (select mx.workspace_id from memberships mx join workspaces mw on mw.id=mx.workspace_id
-           where mx.user_id=u.id and mx.workspace_id=s.active_workspace_id and mw.status='active' limit 1),
-         (select mx.workspace_id from memberships mx join workspaces mw on mw.id=mx.workspace_id
-           where mx.user_id=u.id and mw.status='active' order by mx.created_at asc limit 1)
-       ) join workspaces w on w.id=m.workspace_id
       where s.token_hash=$1 and s.expires_at>now() and s.absolute_expires_at>now()
       limit 1`,
     [hashToken(token)],
   )
-  if (!row || row.disabled_at || row.workspace_status !== 'active') return null
-  await q('update sessions set last_seen_at=now(),expires_at=least(now()+interval \'12 hours\',absolute_expires_at) where id=$1', [row.session_id])
+  if (!row || row.disabled_at) return null
+  await q(
+    "update sessions set last_seen_at=now(),expires_at=least(now()+interval '12 hours',absolute_expires_at) where id=$1",
+    [row.session_id],
+  )
+  return { sessionId: row.session_id, userId: row.user_id, email: row.email, name: row.name }
+}
+
+/** Resolve an authenticated identity into one active, server-verified workspace membership. */
+export async function getSession(): Promise<Session | null> {
+  const identity = await getIdentity()
+  if (!identity) return null
+  const row = await one<{
+    workspace_id: string; workspace_name: string; role: string
+  }>(
+    `select w.id as workspace_id,w.name as workspace_name,m.role
+       from memberships m
+       join workspaces w on w.id=m.workspace_id
+      where m.user_id=$1 and w.status='active'
+      order by case when m.workspace_id=(select active_workspace_id from sessions where id=$2) then 0 else 1 end,
+               m.created_at asc
+      limit 1`,
+    [identity.userId, identity.sessionId],
+  )
+  if (!row) return null
+  await q(
+    'update sessions set active_workspace_id=$2 where id=$1 and active_workspace_id is distinct from $2',
+    [identity.sessionId, row.workspace_id],
+  )
   return {
-    sessionId: row.session_id, userId: row.user_id, email: row.email, name: row.name,
-    workspaceId: row.workspace_id, workspaceName: row.workspace_name, role: row.role,
+    ...identity,
+    workspaceId: row.workspace_id,
+    workspaceName: row.workspace_name,
+    role: row.role,
   }
 }
 

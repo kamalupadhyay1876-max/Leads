@@ -1,6 +1,7 @@
 import { getPlatformAdmin } from '@/lib/platform-admin'
 import { q, one } from '@/lib/db'
-import { fail, json } from '@/lib/http'
+import { fail, guard, json } from '@/lib/http'
+import { z } from 'zod'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,11 +40,10 @@ export async function GET() {
 
 
 export async function POST(req: Request) {
-  const blocked = (await import('@/lib/http')).guard(req)
+  const blocked = guard(req)
   if (blocked) return blocked
   const admin = await getPlatformAdmin().catch(() => null)
   if (!admin || admin.role !== 'super_admin') return fail(403, 'super_admin_required', 'Super Admin access required.')
-  const { z } = await import('zod')
   const parsed = z.object({ eventId: z.string().uuid(), reason: z.string().trim().min(5).max(500) }).safeParse(await req.json().catch(() => null))
   if (!parsed.success) return fail(422, 'invalid_retry', 'Choose a failed event and provide a retry reason.')
   const { eventId, reason } = parsed.data

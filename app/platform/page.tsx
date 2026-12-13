@@ -75,6 +75,7 @@ export default function PlatformPage() {
   const [operations, setOperations] = useState<OperationsData | null>(null)
   const [userSearch, setUserSearch] = useState('')
   const [planDraft, setPlanDraft] = useState<Record<string, string>>({})
+  const [subscriptionStatusDraft, setSubscriptionStatusDraft] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState<Record<string, string | number>>({})
   const [settings, setSettings] = useState<PlatformSettings>({ upi_id: '', payee_name: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
   const [billingForm, setBillingForm] = useState({ upiId: '', payeeName: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
@@ -216,18 +217,18 @@ export default function PlatformPage() {
     await loadUsers(userSearch)
   }
 
-  async function assignPlan(workspace: WorkspaceRow, planCode: string) {
+  async function assignPlan(workspace: WorkspaceRow, planCode: string, subscriptionStatus: string) {
     const reason = window.prompt('Why are you changing the plan for ' + workspace.name + '?')?.trim() || ''
     if (reason.length < 5) {
       setNotice('Plan change cancelled. A clear reason is required.')
       return
     }
-    if (!window.confirm('Assign ' + planCode + ' to ' + workspace.name + '?')) return
+    if (!window.confirm('Save ' + planCode + ' · ' + subscriptionStatus + ' for ' + workspace.name + '?')) return
     setBusy(true)
     const response = await fetch('/api/platform', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'subscription_plan', workspaceId: workspace.id, planCode, subscriptionStatus: 'active', reason }),
+      body: JSON.stringify({ action: 'subscription_plan', workspaceId: workspace.id, planCode, subscriptionStatus, reason }),
     })
     const data = await response.json().catch(() => ({}))
     setBusy(false)
@@ -335,7 +336,7 @@ export default function PlatformPage() {
         <div className="mt-3 overflow-x-auto border-y border-line">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">
-              {['Business', 'Owner', 'Current plan', 'Assign plan', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
+              {['Business', 'Owner', 'Current plan', 'Plan & subscription', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
             </tr></thead>
             <tbody>
               {visibleWorkspaces.map(workspace => (
@@ -343,7 +344,7 @@ export default function PlatformPage() {
                   <td className="px-3 py-4"><p className="font-semibold text-[#201e19]">{workspace.name}</p><p className="mt-0.5 text-[11px] text-[#91897d]">{workspace.slug}</p></td>
                   <td className="px-3 py-4 text-xs text-[#625d53]">{workspace.owner_email || 'Not assigned'}</td>
                   <td className="px-3 py-4"><p className="text-xs font-semibold capitalize text-[#201e19]">{workspace.plan}</p><p className="mt-0.5 text-[11px] capitalize text-[#91897d]">{workspace.subscription_status}</p></td>
-                  <td className="px-3 py-4"><div className="flex items-center gap-2"><select aria-label={`Plan for ${workspace.name}`} value={planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free')} onChange={event => setPlanDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="free">Free</option><option value="starter">Starter</option><option value="growth">Growth</option><option value="business">Business</option></select><button type="button" disabled={busy} onClick={() => void assignPlan(workspace, planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free'))} className="rounded-md border border-line-strong px-2 py-1.5 text-[10px] font-semibold text-[#625d53] disabled:opacity-50">Save</button></div></td>
+                  <td className="px-3 py-4"><div className="flex flex-wrap items-center gap-2"><select aria-label={`Plan for ${workspace.name}`} value={planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free')} onChange={event => setPlanDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="free">Free</option><option value="starter">Starter</option><option value="growth">Growth</option><option value="business">Business</option></select><select aria-label={`Subscription status for ${workspace.name}`} value={subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active')} onChange={event => setSubscriptionStatusDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="trialing">Trialing</option><option value="active">Active</option><option value="past_due">Past due</option><option value="cancelled">Cancelled</option><option value="suspended">Suspended</option></select><button type="button" disabled={busy} onClick={() => void assignPlan(workspace, planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free'), subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active'))} className="rounded-md border border-line-strong px-2 py-1.5 text-[10px] font-semibold text-[#625d53] disabled:opacity-50">Save</button></div></td>
                   <td className="px-3 py-4"><span className="inline-flex items-center gap-2 text-xs capitalize text-[#625d53]"><span className={`h-1.5 w-1.5 rounded-full ${workspace.status === 'active' ? 'bg-[#66836c]' : 'bg-[#a77b53]'}`} />{workspace.status}</span></td>
                   <td className="px-3 py-4 text-right">{workspace.status !== 'closed' && <button type="button" disabled={busy} onClick={() => void setWorkspaceStatus(workspace)} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] hover:bg-white disabled:opacity-50">{workspace.status === 'active' ? 'Suspend' : 'Reactivate'}</button>}</td>
                 </tr>

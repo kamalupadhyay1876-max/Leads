@@ -3,6 +3,7 @@ import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
+const PLAN_PRICES: Record<string, number> = { free: 0, starter: 49900, growth: 149900, business: 399900 }
 
 export async function GET() {
   const admin = await getPlatformAdmin()
@@ -30,6 +31,32 @@ export async function PATCH(req: Request) {
     await q('update platform_billing_settings set upi_id=$1,payee_name=$2,instructions=$3,updated_at=now() where id=true',[upiId || null,payeeName || null,instructions])
     await q('insert into platform_audit_log(actor_user_id,action,target_type,detail) values($1,\'billing.settings_updated\',\'platform_billing\',$2)',[admin.userId,JSON.stringify({upiConfigured:Boolean(upiId),payeeConfigured:Boolean(payeeName),ip:clientIp(req)})])
     return json({ok:true})
+  }
+  if (body?.action === 'subscription_plan') {
+    const planCode = body.planCode
+    const subscriptionStatus = body.subscriptionStatus ?? 'active'
+    const reason = body.reason?.trim() ?? ''
+    if (!body.workspaceId || typeof planCode !== 'string' || !Object.prototype.hasOwnProperty.call(PLAN_PRICES, planCode) || !['trialing','active','past_due','cancelled','suspended'].includes(subscriptionStatus) || reason.length < 5) {
+      return fail(422, 'invalid_subscription_change', 'Choose a valid plan, subscription status and a reason of at least 5 characters.')
+    }
+    const updated = await tx(async client => {
+      const workspace = await client.query('select id from workspaces where id=$1 for update', [body.workspaceId])
+      if (!workspace.rows.length) return false
+      await client.query(
+        `insert into subscriptions(workspace_id,plan_code,status,amount_paise,billing_cycle,current_period_start,current_period_end)
+         values($1,$2,$3,$4,'monthly',now(),case when $2='free' then null else now()+interval '1 month' end)
+         on conflict(workspace_id) do update set plan_code=excluded.plan_code,status=excluded.status,
+           amount_paise=excluded.amount_paise,current_period_start=now(),current_period_end=excluded.current_period_end,updated_at=now()`,
+        [body.workspaceId, planCode, subscriptionStatus, PLAN_PRICES[planCode]],
+      )
+      await client.query(
+        "insert into platform_audit_log(actor_user_id,action,target_type,target_id,detail) values($1,'subscription.plan_changed','workspace',$2,$3)",
+        [admin.userId, body.workspaceId, JSON.stringify({ planCode, subscriptionStatus, reason, ip: clientIp(req) })],
+      )
+      return true
+    })
+    if (!updated) return fail(404, 'workspace_not_found', 'Workspace not found.')
+    return json({ ok: true })
   }
   if (!body || body.action !== 'workspace_status' || !body.workspaceId || !['active','suspended','closed'].includes(body.status ?? '')) return fail(422, 'invalid_action', 'Provide workspaceId and a valid workspace status.')
   const row = await one('update workspaces set status=$2,suspended_at=case when $2=\'suspended\' then now() else null end,suspended_reason=case when $2=\'suspended\' then left(coalesce($3,\'\'),500) else null end where id=$1 returning id', [body.workspaceId, body.status, body.reason ?? ''])

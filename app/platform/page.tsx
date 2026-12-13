@@ -28,6 +28,33 @@ type AuditRow = {
   actor_email: string | null
   created_at: string
 }
+type PlatformUser = {
+  id: string
+  name: string
+  email: string
+  created_at: string
+  last_login_at: string | null
+  disabled_at: string | null
+  platform_role: string | null
+  workspaces: { workspaceId: string; workspaceName: string; role: string }[]
+}
+type UsageRow = {
+  id: string
+  name: string
+  slug: string
+  status: string
+  plan: string
+  subscription_status: string
+  leads: number
+  users: number
+  conversations: number
+  automation_events: number
+}
+type OperationsData = {
+  summary: { pending: number; failed: number; processed_24h: number; oldest_pending_at: string | null; last_processed_at: string | null }
+  queue: { processing_status: string; count: number; oldest_created_at: string | null; last_processed_at: string | null }[]
+  failures: { id: string; workspace_name: string | null; channel: string; event_type: string; attempt_count: number; last_error: string | null; created_at: string }[]
+}
 type PlatformSettings = {
   upi_id: string | null
   payee_name: string | null
@@ -42,6 +69,11 @@ export default function PlatformPage() {
   const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([])
   const [payments, setPayments] = useState<PaymentRow[]>([])
   const [events, setEvents] = useState<AuditRow[]>([])
+  const [users, setUsers] = useState<PlatformUser[]>([])
+  const [usage, setUsage] = useState<UsageRow[]>([])
+  const [operations, setOperations] = useState<OperationsData | null>(null)
+  const [userSearch, setUserSearch] = useState('')
+  const [planDraft, setPlanDraft] = useState<Record<string, string>>({})
   const [summary, setSummary] = useState<Record<string, string | number>>({})
   const [settings, setSettings] = useState<PlatformSettings>({ upi_id: '', payee_name: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
   const [billingForm, setBillingForm] = useState({ upiId: '', payeeName: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
@@ -70,14 +102,33 @@ export default function PlatformPage() {
         instructions: data.settings.instructions || '',
       })
     }
-    const auditResponse = await fetch('/api/platform/audit', { cache: 'no-store' })
+    const [auditResponse, usageResponse, operationsResponse] = await Promise.all([
+      fetch('/api/platform/audit', { cache: 'no-store' }),
+      fetch('/api/platform/usage', { cache: 'no-store' }),
+      fetch('/api/platform/operations', { cache: 'no-store' }),
+    ])
     if (auditResponse.ok) {
       const auditData = await auditResponse.json().catch(() => ({}))
       setEvents(auditData.events || [])
     }
+    if (usageResponse.ok) {
+      const usageData = await usageResponse.json().catch(() => ({}))
+      setUsage(usageData.workspaces || [])
+    }
+    if (operationsResponse.ok) {
+      const operationsData = await operationsResponse.json().catch(() => null)
+      if (operationsData) setOperations(operationsData)
+    }
+  }
+
+  async function loadUsers(term: string) {
+    const response = await fetch('/api/platform/users?q=' + encodeURIComponent(term), { cache: 'no-store' })
+    const data = await response.json().catch(() => ({}))
+    if (response.ok) setUsers(data.users || [])
   }
 
   useEffect(() => { void load() }, [])
+  useEffect(() => { void loadUsers(userSearch) }, [userSearch])
 
   const visibleWorkspaces = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -137,6 +188,53 @@ export default function PlatformPage() {
       return
     }
     setNotice(`Payment request ${decision === 'approve' ? 'approved' : 'rejected'}.`)
+    await load()
+  }
+
+  async function updatePlatformUser(user: PlatformUser, action: 'disable' | 'enable' | 'platform_role', role?: 'super_admin' | 'support' | 'none') {
+    const reason = window.prompt('Enter the reason for this access change (at least 5 characters):')?.trim() || ''
+    if (reason.length < 5) {
+      setNotice('Access change cancelled. A clear reason is required.')
+      return
+    }
+    const actionLabel = action === 'platform_role' ? (role === 'none' ? 'remove platform access from' : 'set platform role for') : (action === 'disable' ? 'disable' : 'enable')
+    if (!window.confirm('Confirm ' + actionLabel + ' ' + user.email + '?')) return
+    setBusy(true)
+    const response = await fetch('/api/platform/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: user.id, action, role, reason }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'User access change failed.')
+      return
+    }
+    setNotice('User access updated.')
+    await loadUsers(userSearch)
+  }
+
+  async function assignPlan(workspace: WorkspaceRow, planCode: string) {
+    const reason = window.prompt('Why are you changing the plan for ' + workspace.name + '?')?.trim() || ''
+    if (reason.length < 5) {
+      setNotice('Plan change cancelled. A clear reason is required.')
+      return
+    }
+    if (!window.confirm('Assign ' + planCode + ' to ' + workspace.name + '?')) return
+    setBusy(true)
+    const response = await fetch('/api/platform', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'subscription_plan', workspaceId: workspace.id, planCode, subscriptionStatus: 'active', reason }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'Plan assignment failed.')
+      return
+    }
+    setNotice('Plan updated for ' + workspace.name + '.')
     await load()
   }
 

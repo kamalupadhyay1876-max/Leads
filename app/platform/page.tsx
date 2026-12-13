@@ -1,18 +1,285 @@
 'use client'
-import {useEffect,useState} from 'react'
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { IntegrationSettings } from '@/components/integration-settings'
-type W={id:string;name:string;slug:string;status:string;owner_email:string|null;plan:string;subscription_status:string}
-type P={id:string;workspace_name:string;plan_code:string;amount_paise:number;upi_reference:string;payer_name:string;status:string}
-export default function PlatformPage(){
- const [ws,setWs]=useState<W[]>([]),[payments,setPayments]=useState<P[]>([]),[summary,setSummary]=useState<any>({}),[events,setEvents]=useState<any[]>([]),[error,setError]=useState(''),[billingMessage,setBillingMessage]=useState('')
- async function load(){const r=await fetch('/api/platform');const d=await r.json().catch(()=>({}));if(!r.ok){setError(d?.error?.message||'Super Admin access required.');return}setError('');setWs(d.workspaces||[]);setPayments(d.payments||[]);setSummary(d.summary||{});const a=await fetch('/api/platform/audit');if(a.ok){const x=await a.json();setEvents(x.events||[])}}
- useEffect(()=>{load()},[])
- async function setStatus(w:W){const status=w.status==='active'?'suspended':'active';const r=await fetch('/api/platform',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'workspace_status',workspaceId:w.id,status,reason:'Super Admin dashboard action'})});if(!r.ok){setError('Workspace status update failed.');return}load()}
- async function saveBilling(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const r=await fetch('/api/platform',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'billing_settings',upiId:f.get('upiId'),payeeName:f.get('payeeName'),instructions:f.get('instructions')})});const d=await r.json().catch(()=>({}));setBillingMessage(r.ok?'UPI billing details saved.':d?.error?.message||'Could not save billing settings.')}
- async function review(p:P,decision:string){const note=decision==='reject'?(window.prompt('Reason for rejection')||''):'Verified against bank credit';const r=await fetch('/api/billing',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:p.id,decision,note})});if(!r.ok){setError('Payment review failed.');return}load()}
- return <div className="mx-auto max-w-7xl space-y-2"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs uppercase tracking-[.2em] text-ink3">LEads platform</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Super Admin</h1><p className="mt-1 text-sm text-ink2">Business lifecycle, billing review and platform activity.</p></div><button onClick={load} className="rounded-xl border border-line px-4 py-2 text-sm">Refresh</button></div>{error&&<p role="alert" className="mt-5 rounded-lg border border-[#edd1cb] bg-[#fff4f1] p-4 text-sm text-[#9c3428]">{error}</p>}
- <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[['Businesses',summary.businesses],['Active',summary.active],['Suspended',summary.suspended],['Pending payments',summary.pending_payments]].map(([k,v])=><div key={String(k)} className="rounded-2xl border border-line p-5"><p className="text-sm text-ink3">{k}</p><p className="mt-2 text-3xl font-semibold tabular-nums">{v??'—'}</p></div>)}</div>
- <section id="businesses" className="mt-9 scroll-mt-8"><h2 className="text-lg font-semibold">Businesses</h2><div className="mt-3 overflow-x-auto rounded-2xl border border-line"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-surface2 text-ink3"><tr>{['Business','Owner','Plan','Status','Action'].map(x=><th key={x} className="px-4 py-3 font-medium">{x}</th>)}</tr></thead><tbody>{ws.map(w=><tr key={w.id} className="border-t border-line"><td className="px-4 py-3"><p className="font-medium">{w.name}</p><p className="text-xs text-ink3">{w.slug}</p></td><td className="px-4 py-3">{w.owner_email||'—'}</td><td className="px-4 py-3 capitalize">{w.plan} · {w.subscription_status}</td><td className="px-4 py-3 capitalize">{w.status}</td><td className="px-4 py-3"><button onClick={()=>setStatus(w)} className="rounded-lg border border-line px-3 py-1.5">{w.status==='active'?'Suspend':'Reactivate'}</button></td></tr>)}</tbody></table></div></section>
- <section id="payments" className="mt-9 scroll-mt-8"><h2 className="text-lg font-semibold">Manual UPI payment review</h2><div className="mt-3 space-y-3">{payments.length===0&&<p className="text-sm text-ink3">No payment requests.</p>}{payments.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line p-4"><div><p className="font-medium">{p.workspace_name} · {p.plan_code}</p><p className="mt-1 text-sm text-ink2">₹{(p.amount_paise/100).toLocaleString('en-IN')} · {p.payer_name} · UTR {p.upi_reference}</p><p className="text-xs capitalize text-ink3">{p.status}</p></div>{p.status==='pending'&&<div className="flex gap-2"><button onClick={()=>review(p,'approve')} className="rounded-lg bg-accent px-3 py-2 text-sm text-white">Approve after bank check</button><button onClick={()=>review(p,'reject')} className="rounded-lg border border-line px-3 py-2 text-sm">Reject</button></div>}</div>)}</div></section>
- <section id="audit" className="mt-9 scroll-mt-8"><h2 className="text-lg font-semibold">Platform audit trail</h2><div className="mt-3 divide-y divide-line rounded-2xl border border-line px-4">{events.map(e=><div key={e.id} className="py-3"><p className="text-sm font-medium">{e.action} · {e.target_type}</p><p className="text-xs text-ink3">{e.actor_email||'System'} · {new Date(e.created_at).toLocaleString('en-IN')}</p></div>)}</div></section><section id="settings" className="mt-9 scroll-mt-8"><h2 className="text-lg font-semibold">Platform UPI settings</h2><form onSubmit={saveBilling} className="mt-3 grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-2"><input name="upiId" placeholder="Platform UPI ID" className="rounded-xl border border-line bg-surface p-3 text-sm"/><input name="payeeName" placeholder="Payee / business name" className="rounded-xl border border-line bg-surface p-3 text-sm"/><textarea name="instructions" defaultValue="Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification." className="min-h-20 rounded-xl border border-line bg-surface p-3 text-sm sm:col-span-2"/><button className="w-fit rounded-xl bg-accent px-4 py-2 text-sm text-white">Save UPI settings</button>{billingMessage&&<p className="text-sm text-ink2">{billingMessage}</p>}</form></section><div id="integrations" className="mt-8 scroll-mt-8"><IntegrationSettings /></div></div>
+
+type WorkspaceRow = {
+  id: string
+  name: string
+  slug: string
+  status: string
+  owner_email: string | null
+  plan: string
+  subscription_status: string
+}
+type PaymentRow = {
+  id: string
+  workspace_name: string
+  plan_code: string
+  amount_paise: number
+  upi_reference: string
+  payer_name: string
+  status: string
+}
+type AuditRow = {
+  id: string
+  action: string
+  target_type: string
+  actor_email: string | null
+  created_at: string
+}
+type PlatformSettings = {
+  upi_id: string | null
+  payee_name: string | null
+  instructions: string
+}
+type Filter = 'all' | 'active' | 'suspended' | 'closed'
+
+const money = (paise: number) => (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+const dateTime = (value: string) => new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+
+export default function PlatformPage() {
+  const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([])
+  const [payments, setPayments] = useState<PaymentRow[]>([])
+  const [events, setEvents] = useState<AuditRow[]>([])
+  const [summary, setSummary] = useState<Record<string, string | number>>({})
+  const [settings, setSettings] = useState<PlatformSettings>({ upi_id: '', payee_name: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
+  const [billingForm, setBillingForm] = useState({ upiId: '', payeeName: '', instructions: 'Pay using your UPI app, then submit the UTR/reference. Access activates only after manual verification.' })
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function load() {
+    setError('')
+    const response = await fetch('/api/platform', { cache: 'no-store' })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      setError(data?.error?.message || 'Could not load the platform overview.')
+      return
+    }
+    setWorkspaces(data.workspaces || [])
+    setPayments(data.payments || [])
+    setSummary(data.summary || {})
+    if (data.settings) {
+      setSettings(data.settings)
+      setBillingForm({
+        upiId: data.settings.upi_id || '',
+        payeeName: data.settings.payee_name || '',
+        instructions: data.settings.instructions || '',
+      })
+    }
+    const auditResponse = await fetch('/api/platform/audit', { cache: 'no-store' })
+    if (auditResponse.ok) {
+      const auditData = await auditResponse.json().catch(() => ({}))
+      setEvents(auditData.events || [])
+    }
+  }
+
+  useEffect(() => { void load() }, [])
+
+  const visibleWorkspaces = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return workspaces.filter(workspace => {
+      const matchesStatus = filter === 'all' || workspace.status === filter
+      const matchesQuery = !query || [workspace.name, workspace.slug, workspace.owner_email || '', workspace.plan]
+        .some(value => value.toLowerCase().includes(query))
+      return matchesStatus && matchesQuery
+    })
+  }, [workspaces, search, filter])
+
+  async function setWorkspaceStatus(workspace: WorkspaceRow) {
+    const nextStatus = workspace.status === 'active' ? 'suspended' : 'active'
+    const reason = nextStatus === 'suspended'
+      ? window.prompt('Reason for suspending this business workspace?')?.trim() || ''
+      : 'Reactivated by Super Admin'
+    if (nextStatus === 'suspended' && reason.length < 5) {
+      setNotice('Suspension cancelled. Enter a clear reason of at least 5 characters.')
+      return
+    }
+    if (!window.confirm(`${nextStatus === 'suspended' ? 'Suspend' : 'Reactivate'} ${workspace.name}?`)) return
+    setBusy(true)
+    const response = await fetch('/api/platform', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'workspace_status', workspaceId: workspace.id, status: nextStatus, reason }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'Workspace status update failed.')
+      return
+    }
+    setNotice(`${workspace.name} is now ${nextStatus}.`)
+    await load()
+  }
+
+  async function reviewPayment(payment: PaymentRow, decision: 'approve' | 'reject') {
+    const note = decision === 'reject'
+      ? window.prompt('Reason for rejecting this payment request?')?.trim() || ''
+      : window.prompt('Confirm bank credit reference checked. Add a short note (optional):')?.trim() || 'Verified against bank credit'
+    if (decision === 'reject' && note.length < 5) {
+      setNotice('Payment rejection cancelled. A clear reason is required.')
+      return
+    }
+    if (!window.confirm(`${decision === 'approve' ? 'Approve' : 'Reject'} payment for ${payment.workspace_name}?`)) return
+    setBusy(true)
+    const response = await fetch('/api/billing', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId: payment.id, decision, note }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'Payment review failed.')
+      return
+    }
+    setNotice(`Payment request ${decision === 'approve' ? 'approved' : 'rejected'}.`)
+    await load()
+  }
+
+  async function saveBilling(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setNotice('')
+    const response = await fetch('/api/platform', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'billing_settings',
+        upiId: billingForm.upiId,
+        payeeName: billingForm.payeeName,
+        instructions: billingForm.instructions,
+      }),
+    })
+    const data = await response.json().catch(() => ({}))
+    setBusy(false)
+    if (!response.ok) {
+      setError(data?.error?.message || 'Could not save platform billing settings.')
+      return
+    }
+    setSettings({ upi_id: billingForm.upiId || null, payee_name: billingForm.payeeName || null, instructions: billingForm.instructions })
+    setNotice('Platform billing settings saved.')
+  }
+
+  return (
+    <div className="space-y-10">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#806a43]">LEads · Control plane</p>
+          <h1 className="mt-2 text-[30px] font-bold tracking-[-.045em] text-[#201e19] sm:text-[34px]">Platform overview</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#625d53]">Manage customer businesses, subscriptions, global integrations and platform operations from one place.</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={busy} className="rounded-lg border border-line-strong bg-white px-4 py-2.5 text-xs font-semibold text-ink2 hover:bg-surface2 disabled:opacity-50">Refresh data</button>
+      </header>
+
+      {error && <p role="alert" className="rounded-lg border border-[#edd1cb] bg-[#fff4f1] px-4 py-3 text-sm text-[#9c3428]">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border border-line bg-white px-4 py-3 text-sm text-ink2">{notice}</p>}
+
+      <section aria-label="Platform summary" className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-line pb-7 md:grid-cols-4">
+        {[
+          ['Businesses', summary.businesses],
+          ['Active workspaces', summary.active],
+          ['Suspended', summary.suspended],
+          ['Payments to review', summary.pending_payments],
+        ].map(([label, value]) => (
+          <div key={String(label)} className="min-w-0">
+            <p className="text-[11px] font-medium text-[#91897d]">{label}</p>
+            <p className="mt-2 text-[28px] font-semibold tracking-tight tabular-nums text-[#201e19]">{value ?? '—'}</p>
+          </div>
+        ))}
+      </section>
+
+      <section id="businesses" className="scroll-mt-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Customer accounts</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Businesses</h2>
+            <p className="mt-1 text-xs text-[#91897d]">Search, inspect and control workspace access.</p>
+          </div>
+          <p className="text-xs tabular-nums text-[#91897d]">{visibleWorkspaces.length} of {workspaces.length} shown</p>
+        </div>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search business, owner, workspace or plan" className="min-h-10 min-w-0 flex-1 rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink" />
+          <select value={filter} onChange={event => setFilter(event.target.value as Filter)} aria-label="Filter businesses by status" className="min-h-10 rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-ink">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div className="mt-3 overflow-x-auto border-y border-line">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">
+              {['Business', 'Owner', 'Subscription', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
+            </tr></thead>
+            <tbody>
+              {visibleWorkspaces.map(workspace => (
+                <tr key={workspace.id} className="border-b border-line last:border-0 hover:bg-white/70">
+                  <td className="px-3 py-4"><p className="font-semibold text-[#201e19]">{workspace.name}</p><p className="mt-0.5 text-[11px] text-[#91897d]">{workspace.slug}</p></td>
+                  <td className="px-3 py-4 text-xs text-[#625d53]">{workspace.owner_email || 'Not assigned'}</td>
+                  <td className="px-3 py-4"><p className="text-xs font-semibold capitalize text-[#201e19]">{workspace.plan}</p><p className="mt-0.5 text-[11px] capitalize text-[#91897d]">{workspace.subscription_status}</p></td>
+                  <td className="px-3 py-4"><span className="inline-flex items-center gap-2 text-xs capitalize text-[#625d53]"><span className={`h-1.5 w-1.5 rounded-full ${workspace.status === 'active' ? 'bg-[#66836c]' : 'bg-[#a77b53]'}`} />{workspace.status}</span></td>
+                  <td className="px-3 py-4 text-right">{workspace.status !== 'closed' && <button type="button" disabled={busy} onClick={() => void setWorkspaceStatus(workspace)} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] hover:bg-white disabled:opacity-50">{workspace.status === 'active' ? 'Suspend' : 'Reactivate'}</button>}</td>
+                </tr>
+              ))}
+              {visibleWorkspaces.length === 0 && <tr><td colSpan={5} className="px-3 py-10 text-center text-sm text-[#91897d]">No businesses match these filters.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="payments" className="scroll-mt-8 border-t border-line pt-8">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Revenue operations</p>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Payment review</h2>
+          <p className="mt-1 text-xs text-[#91897d]">Verify UPI references against actual bank credit before activating a subscription.</p>
+        </div>
+        <div className="mt-4 divide-y divide-line border-y border-line">
+          {payments.length === 0 && <p className="py-8 text-sm text-[#91897d]">No payment requests yet.</p>}
+          {payments.map(payment => (
+            <div key={payment.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#201e19]">{payment.workspace_name} <span className="font-normal capitalize text-[#625d53]">· {payment.plan_code}</span></p>
+                <p className="mt-1 text-xs text-[#625d53]">₹{money(payment.amount_paise)} · {payment.payer_name} · UTR {payment.upi_reference}</p>
+                <p className="mt-1 text-[10px] uppercase tracking-wider text-[#91897d]">{payment.status}</p>
+              </div>
+              {payment.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void reviewPayment(payment, 'approve')} className="rounded-md bg-[#211f1a] px-3 py-2 text-xs font-semibold text-white hover:bg-[#403a2e] disabled:opacity-50">Approve</button><button type="button" disabled={busy} onClick={() => void reviewPayment(payment, 'reject')} className="rounded-md border border-line-strong px-3 py-2 text-xs font-semibold text-[#625d53] hover:bg-white disabled:opacity-50">Reject</button></div>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="audit" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Accountability</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Platform audit trail</h2>
+        <div className="mt-4 divide-y divide-line border-y border-line">
+          {events.length === 0 && <p className="py-6 text-sm text-[#91897d]">No platform events recorded yet.</p>}
+          {events.map((event, index) => <div key={event.id || index} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-xs font-semibold text-[#201e19]">{event.action} <span className="font-normal text-[#625d53]">· {event.target_type}</span></p><p className="mt-1 text-[11px] text-[#91897d]">{event.actor_email || 'System'}</p></div><time className="text-[11px] text-[#91897d]">{dateTime(event.created_at)}</time></div>)}
+        </div>
+      </section>
+
+      <section id="settings" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Commercial setup</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Platform billing details</h2>
+        <p className="mt-1 text-xs text-[#91897d]">These merchant details are shown to customer workspaces for manual UPI subscription payments.</p>
+        <form onSubmit={saveBilling} className="mt-4 grid max-w-3xl gap-4 border-y border-line py-5 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-[#625d53]">Merchant UPI ID<input value={billingForm.upiId} onChange={event => setBillingForm(old => ({ ...old, upiId: event.target.value }))} placeholder="merchant@upi" className="mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-sm font-normal text-[#201e19]" /></label>
+          <label className="text-xs font-semibold text-[#625d53]">Payee name<input value={billingForm.payeeName} onChange={event => setBillingForm(old => ({ ...old, payeeName: event.target.value }))} placeholder="Registered merchant name" className="mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-sm font-normal text-[#201e19]" /></label>
+          <label className="text-xs font-semibold text-[#625d53] sm:col-span-2">Payment instructions<textarea value={billingForm.instructions} onChange={event => setBillingForm(old => ({ ...old, instructions: event.target.value }))} rows={3} className="mt-1.5 w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-sm font-normal text-[#201e19]" /></label>
+          <button type="submit" disabled={busy} className="w-fit rounded-lg bg-[#211f1a] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#403a2e] disabled:opacity-50">Save billing details</button>
+          <p className="self-center text-[11px] text-[#91897d]">{settings.upi_id ? `Configured for ${settings.payee_name || settings.upi_id}` : 'Merchant UPI details are not configured.'}</p>
+        </form>
+      </section>
+
+      <div id="integrations" className="scroll-mt-8 border-t border-line pt-8">
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#806a43]">Platform connections</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight text-[#201e19]">Global integrations</h2>
+        <p className="mt-1 text-xs text-[#91897d]">Provider app credentials and platform services. These are never editable from customer workspaces.</p>
+        <IntegrationSettings />
+      </div>
+    </div>
+  )
 }

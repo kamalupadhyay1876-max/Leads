@@ -375,7 +375,7 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
         <div className="mt-3 overflow-x-auto border-y border-line">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">
-              {['Business', 'Owner', 'Current plan', 'Plan & subscription', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
+              {['Business', 'Owner', 'Current plan', 'Workspace status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
             </tr></thead>
             <tbody>
               {visibleWorkspaces.map(workspace => (
@@ -383,12 +383,12 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
                   <td className="px-3 py-4"><p className="font-semibold text-[#201e19]">{workspace.name}</p><p className="mt-0.5 text-[11px] text-[#91897d]">{workspace.slug}</p></td>
                   <td className="px-3 py-4 text-xs text-[#625d53]">{workspace.owner_email || 'Not assigned'}</td>
                   <td className="px-3 py-4"><p className="text-xs font-semibold capitalize text-[#201e19]">{workspace.plan}</p><p className="mt-0.5 text-[11px] capitalize text-[#91897d]">{workspace.subscription_status}</p></td>
-                  <td className="px-3 py-4"><div className="flex flex-wrap items-center gap-2"><select aria-label={`Plan for ${workspace.name}`} value={planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free')} onChange={event => setPlanDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="free">Free</option><option value="starter">Starter</option><option value="growth">Growth</option><option value="business">Business</option></select><select aria-label={`Subscription status for ${workspace.name}`} value={subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','pending','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active')} onChange={event => setSubscriptionStatusDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="trialing">Trialing</option><option value="active">Active</option><option value="past_due">Past due</option><option value="pending">Pending payment</option><option value="cancelled">Cancelled</option><option value="suspended">Suspended</option></select><button type="button" disabled={busy} onClick={() => void assignPlan(workspace, planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free'), subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active'))} className="rounded-md border border-line-strong px-2 py-1.5 text-[10px] font-semibold text-[#625d53] disabled:opacity-50">Save</button></div></td>
+
                   <td className="px-3 py-4"><span className="inline-flex items-center gap-2 text-xs capitalize text-[#625d53]"><span className={`h-1.5 w-1.5 rounded-full ${workspace.status === 'active' ? 'bg-[#66836c]' : 'bg-[#a77b53]'}`} />{workspace.status}</span></td>
                   <td className="px-3 py-4 text-right">{workspace.status !== 'closed' && <button type="button" disabled={busy} onClick={() => void setWorkspaceStatus(workspace)} className="rounded-md border border-line-strong px-3 py-1.5 text-[11px] font-semibold text-[#625d53] hover:bg-white disabled:opacity-50">{workspace.status === 'active' ? 'Suspend' : 'Reactivate'}</button>}</td>
                 </tr>
               ))}
-              {visibleWorkspaces.length === 0 && <tr><td colSpan={6} className="px-3 py-10 text-center text-sm text-[#91897d]">No businesses match these filters.</td></tr>}
+              {visibleWorkspaces.length === 0 && <tr><td colSpan={5} className="px-3 py-10 text-center text-sm text-[#91897d]">No businesses match these filters.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -402,6 +402,25 @@ export function PlatformConsole({ section = 'overview' }: { section?: string }) 
         <p className="mt-1 text-xs text-[#91897d]">Current monthly catalogue prices. Assign a plan from the Businesses table; all changes are audited with a reason.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[['Free', '₹0', 'free'], ['Starter', '₹499', 'starter'], ['Growth', '₹1,499', 'growth'], ['Business', '₹3,999', 'business']].map(([name, price, code]) => <div key={code} className="border-y border-line py-4"><p className="text-xs text-[#91897d]">{name}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-[#201e19]">{price}<span className="ml-1 text-xs font-normal text-[#91897d]">/ month</span></p><p className="mt-1 text-[10px] uppercase tracking-wider text-[#91897d]">{code}</p></div>)}
+        </div>
+        <div className="mt-8">
+          <h3 className="text-sm font-semibold text-[#201e19]">Workspace subscriptions</h3>
+          <p className="mt-1 text-xs text-[#91897d]">Assign a plan and control the subscription state for each customer workspace. Every change requires a reason and is audited.</p>
+          <div className="mt-3 overflow-x-auto border-y border-line">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead><tr className="border-b border-line text-[10px] font-bold uppercase tracking-[.1em] text-[#91897d]">{['Workspace', 'Current subscription', 'Plan', 'Status', ''].map(label => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}</tr></thead>
+              <tbody>
+                {workspaces.map(workspace => <tr key={workspace.id} className="border-b border-line last:border-0">
+                  <td className="px-3 py-3"><p className="text-xs font-semibold text-[#201e19]">{workspace.name}</p><p className="text-[10px] text-[#91897d]">{workspace.slug}</p></td>
+                  <td className="px-3 py-3 text-xs capitalize text-[#625d53]">{workspace.plan} · {workspace.subscription_status}</td>
+                  <td className="px-3 py-3"><select aria-label={`Plan for ${workspace.name}`} value={planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free')} onChange={event => setPlanDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="free">Free</option><option value="starter">Starter</option><option value="growth">Growth</option><option value="business">Business</option></select></td>
+                  <td className="px-3 py-3"><select aria-label={`Subscription status for ${workspace.name}`} value={subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','pending','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active')} onChange={event => setSubscriptionStatusDraft(old => ({ ...old, [workspace.id]: event.target.value }))} className="rounded-md border border-line-strong bg-white px-2 py-1.5 text-[11px]"><option value="trialing">Trialing</option><option value="active">Active</option><option value="past_due">Past due</option><option value="pending">Pending payment</option><option value="cancelled">Cancelled</option><option value="suspended">Suspended</option></select></td>
+                  <td className="px-3 py-3"><button type="button" disabled={busy} onClick={() => void assignPlan(workspace, planDraft[workspace.id] ?? (['free','starter','growth','business'].includes(workspace.plan) ? workspace.plan : 'free'), subscriptionStatusDraft[workspace.id] ?? (['trialing','active','past_due','pending','cancelled','suspended'].includes(workspace.subscription_status) ? workspace.subscription_status : 'active'))} className="rounded-md border border-line-strong px-3 py-1.5 text-[10px] font-semibold text-[#625d53] disabled:opacity-50">Save</button></td>
+                </tr>)}
+                {workspaces.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-sm text-[#91897d]">No workspaces found.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 

@@ -65,7 +65,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
         <p className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink2">
           {mode === 'signup'
             ? <>Already set up? <Link href="/login" className="font-semibold text-accent hover:underline">Sign in</Link></>
-            : <><Link href="/forgot" className="font-semibold text-accent hover:underline">Forgot password?</Link><span className="text-ink3">Protected workspace</span></>}
+            : <><Link href="/forgot" className="font-semibold text-accent hover:underline">Forgot password?</Link><Link href="/setup/platform" className="font-semibold text-accent hover:underline">First-time platform setup</Link></>}
         </p>
       </form>
       <p className="mt-5 text-center text-[11px] leading-5 text-ink3">Your account credentials are sent securely over HTTPS. Never share your password or setup code.</p>

@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
   const base = publicBaseUrl()
   return {
     rules: [
-      { userAgent: '*', allow: ['/', '/help', '/login', '/signup'], disallow: ['/app', '/api', '/join', '/reset', '/forgot'] },
+      { userAgent: '*', allow: ['/', '/help', '/login', '/signup'], disallow: ['/app', '/api', '/join', '/reset', '/forgot', '/setup', '/platform', '/workspace', '/billing'] },
     ],
     sitemap: `${base}/sitemap.xml`,
   }

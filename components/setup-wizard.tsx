@@ -32,9 +32,8 @@ const SOURCES = [
 
 const CHANNELS = [
   { id: 'app', label: 'In the app', note: 'The bell in the header. Always on.' },
-  { id: 'email', label: 'Email', note: 'Needs a Resend API key' },
-  { id: 'slack', label: 'Slack', note: 'Needs an incoming webhook URL' },
-  { id: 'telegram', label: 'Telegram', note: 'Needs a bot token and a chat id' },
+  { id: 'slack', label: 'Slack', note: 'Optional: connect an incoming webhook URL' },
+  { id: 'telegram', label: 'Telegram', note: 'Optional: connect a bot token and chat id' },
 ]
 
 type Field = { key: string; label: string; secret?: boolean; help?: string }
@@ -65,7 +64,6 @@ const STEP_FIELDS: Record<number, Field[]> = {
 }
 
 const EXTRA_FIELDS: Record<string, Field> = {
-  email: { key: 'RESEND_API_KEY', label: 'Resend API key', secret: true },
   slack: { key: 'SLACK_WEBHOOK_URL', label: 'Slack webhook URL', secret: true },
   telegram: { key: 'TELEGRAM_BOT_TOKEN', label: 'Telegram bot token', secret: true },
 }
@@ -85,7 +83,7 @@ export function SetupWizard({ role }: { role: string }) {
   const intros = ['',
     'We set up the bot and the automations that matter for your trade. Everything can be changed later.',
     'All of these end in the same inbox. Tick what you already use — the Sources screen then shows you the exact URL or key for each one.',
-    'The bell in the app is already on and needs nothing. Add the others only if your team already lives there.',
+    'The in-app notification bell is already on. Slack and Telegram are optional; leave them off if you want a zero-cost setup.',
     'This is what makes the bot answer. The app subscribes the webhook for you, so you will not be pasting URLs into Meta by hand.',
     'Optional. When a deal is won, a payment link goes out with the amount already filled in — no screenshot of a QR.',
     'Optional. Three providers, and the app uses whichever one you have credentials for.',

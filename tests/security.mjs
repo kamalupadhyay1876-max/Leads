@@ -40,6 +40,7 @@ check('password reset never returns a token to unauthenticated callers', !read('
 check('generic webhooks use pinned public HTTPS egress', read('lib/orchestrator.ts').includes('postJsonHttps(action.url') && read('lib/outbound.ts').includes('lookup(hostname'))
 check('Slack webhooks are restricted to official endpoints', read('lib/orchestrator.ts').includes("allowedHosts: ['hooks.slack.com', 'hooks.slack-gov.com']"))
 check('rate limiting uses Railway edge-overwritten X-Real-IP without an untrusted XFF fallback', read('lib/http.ts').includes("req.headers.get('x-real-ip')") && !read('lib/http.ts').includes('x-forwarded-for'))
+check('robots.txt and sitemap.xml read APP_URL at runtime, not a build-time localhost fallback', read('app/robots.ts').includes("export const dynamic = 'force-dynamic'") && read('app/sitemap.ts').includes("export const dynamic = 'force-dynamic'"))
 check('MFA recovery codes are consumed atomically', read('app/api/auth/route.ts').includes('update recovery_codes set used_at = now()') && read('app/api/auth/route.ts').includes('returning id'))
 check('password reset token consumption, password update and session revocation share one transaction', read('app/api/auth/reset/route.ts').includes('const reset = await tx(') && read('app/api/auth/reset/route.ts').includes('update password_resets set used_at = now()') && read('app/api/auth/reset/route.ts').includes('delete from sessions where user_id = $1'))
 check('a backup script exists', fs.existsSync('scripts/backup.mjs'))

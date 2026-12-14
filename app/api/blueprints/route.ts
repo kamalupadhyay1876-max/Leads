@@ -54,22 +54,26 @@ export async function POST(req: Request) {
   const existing = await q(`select id from workflows where workspace_id = $1 and name = $2`, [session.workspaceId, blueprint.name])
   if (existing.length > 0) return fail(409, 'already_installed', 'That one is already in your automations.')
 
-  const created = await q<{ id: string }>(
-    `insert into workflows (workspace_id, name, graph, enabled, created_by) values ($1,$2,$3,true,$4) returning id`,
-    [session.workspaceId, blueprint.name, JSON.stringify(blueprint.graph), session.userId],
-  )
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'workflow.created', target: created[0]?.id ?? null, ip: clientIp(req), detail: { blueprint: blueprint.id } })
-
+  // Never activate a customer-facing workflow while required credentials are absent.
+  // The owner can add credentials, verify the provider, and enable it deliberately.
   const settings = await listSettings(session.workspaceId)
   const have = new Set<string>(settings.filter((item) => item.source !== 'missing').map((item) => item.key))
   const missing = blueprint.needs.filter((key) => !have.has(key))
+  const enabled = missing.length === 0
+
+  const created = await q<{ id: string }>(
+    `insert into workflows (workspace_id, name, graph, enabled, created_by) values ($1,$2,$3,$4,$5) returning id`,
+    [session.workspaceId, blueprint.name, JSON.stringify(blueprint.graph), enabled, session.userId],
+  )
+  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'workflow.created', target: created[0]?.id ?? null, ip: clientIp(req), detail: { blueprint: blueprint.id, enabled, missingCredentials: missing } })
 
   return json({
     ok: true,
     id: created[0]?.id,
     missing,
-    note: missing.length === 0
-      ? 'Installed and live. It runs on the next matching event.'
-      : `Installed, but paused in practice: add ${missing.join(', ')} under Settings → Credentials and it starts working immediately.`,
+    enabled,
+    note: enabled
+      ? 'Installed and enabled. It runs on the next matching event.'
+      : `Installed safely but disabled: add and verify ${missing.join(', ')} under Settings → Credentials, then enable it in Automations.`,
   }, { status: 201 })
 }

@@ -6,7 +6,7 @@ This document reflects the current implementation. Re-run the checks after every
 
 | Area | Current behavior |
 | --- | --- |
-| Runtime configuration | `DATABASE_URL` and `ENCRYPTION_KEY` are required; `APP_URL` is used for canonical links and OAuth redirects. |
+| Runtime configuration | `DATABASE_URL` and `ENCRYPTION_KEY` are required; `APP_URL` is used for canonical links and OAuth redirects. `DATABASE_URL_LEAST_PRIVILEGE` is preferred when configured. |
 | Passwords | scrypt password hashing with per-user salts. |
 | Sessions | Opaque random tokens; only hashes are stored. Cookies are HttpOnly, Secure in production and SameSite=Lax. |
 | Email verification | Signup requires a configured mail transport. Accounts are removed if verification mail cannot be delivered. Login refuses unverified accounts. |
@@ -28,7 +28,8 @@ This document reflects the current implementation. Re-run the checks after every
    - a trusted HTTPS mail relay: `MAIL_WEBHOOK_URL`.
 2. Set `APP_URL` to the exact HTTPS production origin.
 3. Test signup, mailbox verification, login, password reset, session revocation and MFA using a disposable test account.
-4. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
+4. Set a password for the provisioned `leads_runtime_login` role, then add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using the session-pooler URL and the restricted login. Confirm the health endpoint works; the application verifies the active role. Keep the old `DATABASE_URL` only as a rollback path until verification is complete.
+5. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
 5. Configure automated database backups with retention and alerts. Perform a restore into a separate database and record the recovery time. A backup that has never been restored is unverified.
 6. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
 7. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.

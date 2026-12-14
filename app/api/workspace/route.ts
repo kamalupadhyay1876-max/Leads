@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +25,9 @@ export async function PATCH(req: Request) {
   if (session.role === 'member') return fail(403, 'forbidden', 'Only an owner or admin can change the workspace.')
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { name?: string; timezone?: string; prefs?: Record<string, boolean> }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { name?: string; timezone?: string; prefs?: Record<string, boolean> }
 
   if (body.name !== undefined) {
     const name = body.name.trim()

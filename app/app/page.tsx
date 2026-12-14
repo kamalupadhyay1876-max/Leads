@@ -12,7 +12,6 @@ export default async function TodayPage() {
   // The workspace route must not hijack a public URL if a proxy/router ever resolves the
   // wrong page module. Reuse the exact public home component; no duplicate UI is introduced.
   if (originalPath !== '/app' && !originalPath.startsWith('/app/')) return <Home />
-  console.info(`[route-diagnostic] app-today-page-render path=${JSON.stringify(originalPath)}`)
   // checked on the server, so the shell never renders for a stranger
   const session = await getSession().catch(() => null)
   if (!session) redirect('/login')

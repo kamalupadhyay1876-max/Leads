@@ -10,7 +10,15 @@ import { NextResponse, type NextRequest } from 'next/server'
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
-    console.info('[route-diagnostic] middleware-pass', { pathname, method: request.method })
+    console.info('[route-diagnostic] middleware-pass', {
+      pathname,
+      method: request.method,
+      host: request.headers.get('host'),
+      forwardedHost: request.headers.get('x-forwarded-host'),
+      forwardedProto: request.headers.get('x-forwarded-proto'),
+      originalUrl: request.headers.get('x-original-url'),
+      rewriteUrl: request.headers.get('x-rewrite-url'),
+    })
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const isDev = process.env.NODE_ENV !== 'production'

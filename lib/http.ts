@@ -6,7 +6,7 @@ export const json = (data: unknown, init?: ResponseInit) =>
 export const fail = (status: number, code: string, message: string, fields?: Record<string, string>) =>
   json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status })
 
-export async function parseBody<T extends z.ZodTypeAny>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
+export async function parseBody<T extends z.ZodType>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
   let raw: unknown
   try {
     raw = await req.json()

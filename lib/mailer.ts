@@ -22,7 +22,7 @@ export async function sendMail(mail: Mail): Promise<{ ok: boolean; via: string; 
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...(from ? { from } : {}), to: [mail.to], subject: mail.subject, text: mail.text }),
+        body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text }),
         signal: AbortSignal.timeout(10_000),
       })
       if (!response.ok) return { ok: false, via: 'resend', error: (await response.text()).slice(0, 200) }

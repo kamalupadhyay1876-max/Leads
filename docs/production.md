@@ -24,8 +24,8 @@ This document reflects the current implementation. Re-run the checks after every
 ## Required before public customer onboarding
 
 1. Configure a verified transactional email transport:
-   - Resend: `RESEND_API_KEY` and a verified `MAIL_FROM` address; or
-   - a trusted HTTPS mail relay: `MAIL_WEBHOOK_URL`.
+   - Resend Free currently includes 3,000 emails/month, 100/day and 3 sender domains. Add `RESEND_API_KEY` and a verified `MAIL_FROM` such as `LEads <no-reply@yourdomain.com>` in Railway. You must control the sender domain and publish its DNS verification records; the free plan does not give you a free domain. See [Resend pricing](https://resend.com/pricing).
+   - Or use a trusted HTTPS mail relay via `MAIL_WEBHOOK_URL`.
 2. Set `APP_URL` to the exact HTTPS production origin.
 3. Test signup, mailbox verification, login, password reset, session revocation and MFA using a disposable test account.
 4. Set a unique password for the provisioned `leads_runtime_login` role in Supabase SQL Editor (never paste it into chat or a GitHub issue):
@@ -35,8 +35,8 @@ This document reflects the current implementation. Re-run the checks after every
    Then add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using this format (replace only the password):
    `postgresql://leads_runtime_login.qczicmuuwctjslhukrbi:<PASSWORD>@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require`
    Confirm the health endpoint works; the application verifies the active role. Keep the old `DATABASE_URL` only as a rollback path until verification is complete.
-5. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
-6. Configure automated database backups with retention and alerts. Perform a restore into a separate database and record the recovery time. A backup that has never been restored is unverified.
+5. Configure shared Redis before adding more than one app replica. Upstash Redis Free currently includes one database, 250 MB, 10 GB monthly bandwidth and 500,000 commands/month; it is suitable for a small pilot, not an SLA-backed high-availability deployment. Set `REDIS_URL` and `REDIS_TOKEN` in Railway, and confirm the endpoint supports `EVAL`. See [Upstash Redis pricing](https://upstash.com/pricing/redis).
+6. Configure the R2 backup secrets and `BACKUP_ENABLED=true` as described below. Then perform a restore into a separate database and record recovery time. A verified uploaded archive is not the same as a verified restore.
 7. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
 8. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
 9. Confirm the repository is private if the source is intended to remain confidential.
@@ -86,7 +86,7 @@ Then exercise signup and verification with a disposable mailbox, sign in, create
 
 ## Known operational limits
 
-- LEads does not itself perform database backups; configure and verify them at the database host.
+- A private R2 backup workflow is included but remains disabled until owner secrets and `BACKUP_ENABLED=true` are configured; the full restore drill is still outstanding.
 - Email and Redis are external services and require operator-provided credentials.
 - Until the restricted login is activated, Railway still connects as the elevated `postgres` role. Tenant isolation is therefore enforced by application queries and tests; do not claim database-enforced tenant isolation.
 - A full penetration test, independent security certification and production disaster-recovery exercise have not been completed merely by passing CI.

@@ -135,7 +135,7 @@ ok('a page renders', page.status === 200)
 // between Railway build/runtime contexts and silently removed all styling.
 const rootLayoutSource = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8')
 ok('root layout emits the global stylesheet unconditionally',
-  /<link rel="stylesheet" href="\\/leads\\.css"\\s*\\/>/.test(rootLayoutSource) && !/process\\.env\\.NODE_ENV/.test(rootLayoutSource))
+  rootLayoutSource.includes('<link rel="stylesheet" href="/leads.css" />') && !rootLayoutSource.includes('process.env.NODE_ENV'))
 
 // Regression guard for the production incident: the HTML must reference its compiled CSS,
 // and every referenced stylesheet must be served as CSS rather than an HTML fallback.

@@ -6,7 +6,7 @@ import { newToken, seal } from '@/lib/crypto'
 import { tx } from '@/lib/db'
 import { clientIp, fail } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
-import { exchangeOAuthCode } from '@/lib/oauth'
+import { exchangeOAuthCode, type OAuthTokenResult } from '@/lib/oauth'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,7 +60,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const clientSecret = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.META_APP_SECRET
   if (!clientId || !clientSecret) return fail(409, 'needs_credentials', 'Provider credentials are missing.')
 
-  let tokens
+  let tokens: OAuthTokenResult
   try {
     tokens = await exchangeOAuthCode({
       provider: spec.oauth.provider,

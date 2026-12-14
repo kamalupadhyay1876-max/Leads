@@ -6,6 +6,7 @@
  * Usage: node scripts/audit.mjs [baseUrl]
  */
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 
 const require = createRequire(import.meta.url)
 const BASE = process.argv[2] ?? 'http://127.0.0.1:3920'
@@ -129,6 +130,13 @@ const page = await call('/')
 const csp = page.headers.get('content-security-policy') ?? ''
 ok('a page renders', page.status === 200)
 
+// Guard the production UI regression at its source: the root layout must always emit
+// the generated stylesheet link. Do not gate it on NODE_ENV, which has differed
+// between Railway build/runtime contexts and silently removed all styling.
+const rootLayoutSource = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8')
+ok('root layout emits the global stylesheet unconditionally',
+  rootLayoutSource.includes('<link rel="stylesheet" href="/leads.css" />') && !rootLayoutSource.includes('process.env.NODE_ENV'))
+
 // Regression guard for the production incident: the HTML must reference its compiled CSS,
 // and every referenced stylesheet must be served as CSS rather than an HTML fallback.
 const headMarkup = page.body.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? ''
@@ -143,6 +151,8 @@ for (const href of stylesheetHrefs) {
   ok(`stylesheet ${new URL(href, BASE).pathname} is served as CSS`,
     css.status === 200 && (css.headers.get('content-type') ?? '').includes('text/css') && css.body.length > 500,
     `status=${css.status} type=${css.headers.get('content-type') ?? 'missing'} bytes=${css.body.length}`)
+  ok('global stylesheet contains original LEads Tailwind utilities and design tokens',
+    css.body.includes('.mx-auto') && css.body.includes('.grid') && css.body.includes('#FBFAF7'))
 }
 ok('CSP is set and forbids inline objects and framing', csp.includes("default-src 'self'") && csp.includes("object-src 'none'") && csp.includes("frame-ancestors 'none'"))
 ok('the CSP uses a per-request nonce, not unsafe-inline scripts', /script-src[^;]*'nonce-[A-Za-z0-9+/=]+'/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), (csp.match(/script-src[^;]*/) ?? [''])[0].slice(0, 70))

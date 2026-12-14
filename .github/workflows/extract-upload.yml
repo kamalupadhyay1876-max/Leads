@@ -39,7 +39,10 @@ jobs:
 
           archive = sys.argv[1]
           with zipfile.ZipFile(archive) as source:
-              for item in source.infolist():
+              entries = source.infolist()
+              if len(entries) > 10000 or sum(item.file_size for item in entries) > 1_000_000_000:
+                  raise SystemExit('ZIP exceeds the 10,000-entry or 1 GB expanded-size safety limit')
+              for item in entries:
                   name = item.filename
                   normalized = name.replace("\\", "/")
                   path = pathlib.PurePosixPath(normalized)

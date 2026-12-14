@@ -8,13 +8,15 @@ export const metadata: Metadata = { title: 'Sign in' }
 export const dynamic = 'force-dynamic'
 
 export default async function LoginPage() {
+  let session = null
   try {
-    const session = await getSession()
-    if (session) redirect('/app')
+    session = await getSession()
   } catch (error) {
     // A database outage must not turn the public login route into a redirect loop.
     console.error('[auth] login session check failed', databaseErrorSummary(error))
   }
+  console.info('[route-diagnostic] login-page-render', { hasSession: Boolean(session) })
+  if (session) redirect('/app')
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[1080px] items-center px-6 py-16 lg:px-10">
       <AuthForm mode="login" />

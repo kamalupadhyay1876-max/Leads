@@ -1,41 +1,64 @@
-# Extracts a zip uploaded through the GitHub web UI and commits the contents.
-#
-# Why this exists: the mobile browser can upload one file easily, but not 143 files across 73
-# folders. The workflow runs with the repository's own token, so it needs no local git at all.
+# Manual mobile-friendly ZIP extraction. This is intentionally not triggered by pushes.
 name: Extract uploaded source
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '*.zip'
 
 permissions:
   contents: write
 
+concurrency:
+  group: leads-source-extract
+  cancel-in-progress: false
+
 jobs:
   extract:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Unzip into the repository
+      - name: Validate and extract one uploaded ZIP
+        shell: bash
         run: |
-          set -e
-          archive=$(ls -1 *.zip | head -1)
-          echo "extracting $archive"
-          rm -rf /tmp/extract
-          mkdir -p /tmp/extract
-          unzip -q -o "$archive" -d /tmp/extract
+          set -euo pipefail
+          mapfile -t archives < <(find . -maxdepth 1 -type f -name '*.zip' -printf '%f\n')
+          if (( ${#archives[@]} != 1 )); then
+            echo "::error::Upload exactly one ZIP to the repository root before running this workflow."
+            exit 1
+          fi
+          archive="${archives[0]}"
 
-          # a zip made on a computer usually wraps everything in one folder; drop it
-          entries=$(ls -A /tmp/extract | wc -l)
-          if [ "$entries" = "1" ] && [ -d "/tmp/extract/$(ls -A /tmp/extract)" ]; then
-            inner="/tmp/extract/$(ls -A /tmp/extract)"
-            echo "flattening $inner"
-            cp -r "$inner"/. .
+          python3 - "$archive" <<'PY'
+          import pathlib
+          import stat
+          import sys
+          import zipfile
+
+          archive = sys.argv[1]
+          with zipfile.ZipFile(archive) as source:
+              for item in source.infolist():
+                  name = item.filename
+                  normalized = name.replace("\\", "/")
+                  path = pathlib.PurePosixPath(normalized)
+                  mode = (item.external_attr >> 16) & 0o170000
+                  if path.is_absolute() or ".." in path.parts or normalized.startswith("/") or "\x00" in name:
+                      raise SystemExit(f"Unsafe archive path rejected: {name!r}")
+                  if mode == stat.S_IFLNK:
+                      raise SystemExit(f"Archive symlink rejected: {name!r}")
+          PY
+
+          rm -rf /tmp/leads-extract
+          mkdir -p /tmp/leads-extract
+          unzip -q -o "$archive" -d /tmp/leads-extract
+
+          entries=$(find /tmp/leads-extract -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$entries" = "1" ] && [ -d "/tmp/leads-extract/$(basename "$(find /tmp/leads-extract -mindepth 1 -maxdepth 1)")" ]; then
+            inner="$(find /tmp/leads-extract -mindepth 1 -maxdepth 1)"
+            cp -a "$inner"/. .
           else
-            cp -r /tmp/extract/. .
+            cp -a /tmp/leads-extract/. .
           fi
 
           rm -f "$archive"
@@ -49,6 +72,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else
-            git commit -m "Extract uploaded source ($(date -u +%Y-%m-%d))"
+            git commit -m "Extract uploaded source"
             git push
           fi

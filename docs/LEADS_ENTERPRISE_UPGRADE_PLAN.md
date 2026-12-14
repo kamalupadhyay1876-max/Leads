@@ -62,6 +62,7 @@ The repository already contains meaningful foundations:
 
 | Priority | Finding | Required action |
 |---|---|---|
+| P0 | Public `/` and `/login` return repeated HTTP 307 responses; browser reports `ERR_TOO_MANY_REDIRECTS` | Trace the redirect `Location` chain at the Railway edge/runtime; current checked-in `app/page.tsx`, `app/login/page.tsx` and `middleware.ts` contain no redirect for these public routes, so do not guess at a code change |
 | P0 | Live Railway health reports PostgreSQL unreachable | Rotate the exposed DB credential, set a fresh secret, verify host/user/port/SSL and prove a real query from the deployed process |
 | P0 | App connection uses the default `postgres` identity in the supplied connection format | Review least-privilege runtime role; do not blindly change roles before grants and tenant policies are designed |
 | P0 | RLS is enabled on public tables but no policies were found in the prior audit | Review exposed-schema grants and choose a tested RLS strategy compatible with the app's custom session auth |

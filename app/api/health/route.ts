@@ -16,36 +16,61 @@ export async function GET(req: Request) {
     }
   }
   const includeRouteProbe = new URL(req.url).searchParams.get('probe') === 'login'
-  let loginRoute: { status: number | null; location: string | null; middlewarePass: boolean; error?: string } | undefined
+  let loginRoute: Record<string, unknown> | undefined
   if (includeRouteProbe) {
+    const port = Number(process.env.PORT ?? 8080)
+    const probes = [
+      { name: 'loopbackHost', host: `127.0.0.1:${port}`, proto: 'http' },
+    ]
     try {
-      // Use raw node:http, not global fetch: a platform proxy/dispatcher may route fetch
-      // back through the public edge and make a supposed loopback test circular.
-      const port = Number(process.env.PORT ?? 8080)
-      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid local port')
-      loginRoute = await new Promise((resolve, reject) => {
-        const request = httpRequest({
-          hostname: '127.0.0.1',
-          port,
-          path: '/login',
-          method: 'GET',
-          headers: { 'x-leads-internal-route-probe': '1' },
-        }, (response) => {
-          const result = {
-            status: response.statusCode ?? 0,
-            location: typeof response.headers.location === 'string' ? response.headers.location : null,
-            middlewarePass: response.headers['x-leads-middleware-pass'] === '1',
-          }
-          response.resume()
-          resolve(result)
-        })
-        request.setTimeout(2500, () => request.destroy(new Error('local login probe timed out')))
-        request.on('error', reject)
-        request.end()
-      })
+      const canonical = new URL(process.env.APP_URL ?? '')
+      probes.push({ name: 'canonicalHost', host: canonical.host, proto: canonical.protocol.slice(0, -1) })
     } catch {
-      loginRoute = { status: null, location: null, middlewarePass: false, error: 'loopback_probe_failed' }
+      // The loopback-only result remains useful if APP_URL is not configured.
     }
+
+    const results: Record<string, unknown> = {}
+    for (const probe of probes) {
+      try {
+        if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid local port')
+        const result = await new Promise<Record<string, unknown>>((resolve, reject) => {
+          const request = httpRequest({
+            hostname: '127.0.0.1',
+            port,
+            path: '/login',
+            method: 'GET',
+            headers: {
+              host: probe.host,
+              'x-forwarded-host': probe.host,
+              'x-forwarded-proto': probe.proto,
+              'x-leads-internal-route-probe': probe.name,
+            },
+          }, (response) => {
+            const headers = response.headers
+            const details = {
+              status: response.statusCode ?? 0,
+              location: typeof headers.location === 'string' ? headers.location : null,
+              middlewarePass: headers['x-leads-middleware-pass'] === '1',
+              middlewareNext: headers['x-middleware-next'] ?? null,
+              middlewareRedirect: headers['x-middleware-redirect'] ?? null,
+              middlewareRewrite: headers['x-middleware-rewrite'] ?? null,
+              matchedPath: headers['x-nextjs-matched-path'] ?? null,
+              contentType: headers['content-type'] ?? null,
+              server: headers.server ?? null,
+            }
+            response.resume()
+            resolve(details)
+          })
+          request.setTimeout(2500, () => request.destroy(new Error('local login probe timed out')))
+          request.on('error', reject)
+          request.end()
+        })
+        results[probe.name] = result
+      } catch {
+        results[probe.name] = { status: null, error: 'loopback_probe_failed' }
+      }
+    }
+    loginRoute = results
   }
   return Response.json({
     ok: database === 'postgres',

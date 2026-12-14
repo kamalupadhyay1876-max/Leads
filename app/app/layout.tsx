@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: 'Workspace', robots: { index: false, 
 export const dynamic = 'force-dynamic'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  console.info('[route-diagnostic] workspace-layout-render')
   // Authorize in the data layer, not in middleware: CVE-2025-29927 bypassed middleware-only checks.
   let session = null
   let sessionCheckFailed = false

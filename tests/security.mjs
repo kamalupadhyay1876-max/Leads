@@ -81,6 +81,7 @@ check('signup page hides registration form when email is unavailable or registra
 check('login hides signup and reset links without an email transport', read('app/login/page.tsx').includes('emailAvailable={canSend()}') && read('components/auth-form.tsx').includes('New signups and password resets are paused until email delivery is configured.'))
 check('password reset page gates the form until mail delivery is configured', read('app/forgot/page.tsx').includes('if (!canSend())') && read('app/forgot/page.tsx').includes('Password reset is paused'))
 check('CI scans full Git history with a checksum-pinned MIT Gitleaks CLI', read('.github/workflows/ci.yml').includes('fetch-depth: 0') && read('.github/workflows/ci.yml').includes('expected_sha256=\"551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb\"') && read('.github/workflows/ci.yml').includes('gitleaks git --log-opts=\"--all\"'))
+check('Gitleaks allowlist is limited to the verified public RFC6238 test-vector fingerprint', read('.gitleaksignore').trim() === 'a1f4b5405f57cd63899337834106a0dfbc09fff2:tests/totp.mjs:generic-api-key:13')
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
 check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))

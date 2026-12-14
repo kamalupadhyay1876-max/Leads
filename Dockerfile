@@ -18,7 +18,6 @@ RUN apk add --no-cache postgresql postgresql-client su-exec tini && \
     mkdir -p /data && chown -R postgres:postgres /data
 WORKDIR /app
 ENV NODE_ENV=production \
-    DATA_DIR=/data \
     PORT=3000 \
     NEXT_TELEMETRY_DISABLED=1
 

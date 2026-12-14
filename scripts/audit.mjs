@@ -128,6 +128,21 @@ ok('weak signup input returns field errors', badSignup.status === 422 && badSign
 const page = await call('/')
 const csp = page.headers.get('content-security-policy') ?? ''
 ok('a page renders', page.status === 200)
+
+// Regression guard for the production incident: the HTML must reference its compiled CSS,
+// and every referenced stylesheet must be served as CSS rather than an HTML fallback.
+const stylesheetTags = [...page.body.matchAll(/<link\\b[^>]*>/gi)].map((match) => match[0])
+const stylesheetHrefs = stylesheetTags
+  .filter((tag) => /rel=["']stylesheet["']/i.test(tag))
+  .map((tag) => tag.match(/href=["']([^"']+\\.css(?:\\?[^"']*)?)["']/i)?.[1])
+  .filter(Boolean)
+ok('homepage HTML references a compiled stylesheet', stylesheetHrefs.length > 0, `found ${stylesheetHrefs.length}`)
+for (const href of stylesheetHrefs) {
+  const css = await call(new URL(href, BASE).pathname + new URL(href, BASE).search)
+  ok(`stylesheet ${new URL(href, BASE).pathname} is served as CSS`,
+    css.status === 200 && (css.headers.get('content-type') ?? '').includes('text/css') && css.body.length > 500,
+    `status=${css.status} type=${css.headers.get('content-type') ?? 'missing'} bytes=${css.body.length}`)
+}
 ok('CSP is set and forbids inline objects and framing', csp.includes("default-src 'self'") && csp.includes("object-src 'none'") && csp.includes("frame-ancestors 'none'"))
 ok('the CSP uses a per-request nonce, not unsafe-inline scripts', /script-src[^;]*'nonce-[A-Za-z0-9+/=]+'/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), (csp.match(/script-src[^;]*/) ?? [''])[0].slice(0, 70))
 ok('the nonce changes between requests', (await call('/')).headers.get('content-security-policy') !== csp)

@@ -41,7 +41,7 @@ const gated = ['app/api/bots/route.ts', 'app/api/workflows/route.ts', 'app/api/b
 for (const file of gated) {
   const source = fs.readFileSync(file, 'utf8')
   const getAt = source.indexOf('export async function GET')
-  const postAt = source.indexOf('export async function POST')
+  const postAt = source.indexOf(file === 'app/api/setup/route.ts' ? 'async function postSetup' : 'export async function POST')
   const gateAt = source.indexOf('getEntitlement(session')
   const inPost = gateAt > postAt && postAt !== -1
   const inGet = getAt !== -1 && gateAt > getAt && gateAt < postAt

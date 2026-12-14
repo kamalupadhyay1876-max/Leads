@@ -93,8 +93,8 @@ async function postAuth(req: Request) {
   }
 
   if (body.action === 'login') {
-    const user = await one<{ id: string; password_hash: string; disabled_at: string | null; totp_secret: string | null; totp_enabled_at: string | null }>(
-      `select id, password_hash, disabled_at, totp_secret, totp_enabled_at from users where lower(email) = $1`,
+    const user = await one<{ id: string; password_hash: string; disabled_at: string | null; email_verified_at: string | null; totp_secret: string | null; totp_enabled_at: string | null }>(
+      `select id, password_hash, disabled_at, email_verified_at, totp_secret, totp_enabled_at from users where lower(email) = $1`,
       [body.email],
     )
     // same message and roughly the same work whether the email exists or not
@@ -103,6 +103,8 @@ async function postAuth(req: Request) {
       await audit({ actor: body.email, action: 'auth.login_failed', ip })
       return fail(401, 'bad_credentials', 'Email or password is wrong.')
     }
+
+    if (!user.email_verified_at) return fail(403, 'email_not_verified', 'Verify your email address before signing in.')
 
     // second factor, after the password is known good and before any session exists
     if (user.totp_enabled_at) {

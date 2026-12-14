@@ -6,6 +6,24 @@ export const json = (data: unknown, init?: ResponseInit) =>
 export const fail = (status: number, code: string, message: string, fields?: Record<string, string>) =>
   json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status })
 
+/** Convert unexpected API exceptions into stable JSON errors without leaking SQL or secrets. */
+export function safe<T extends (...args: any[]) => Promise<Response>>(handler: T) {
+  return async (...args: Parameters<T>): Promise<Response> => {
+    const requestId = crypto.randomUUID()
+    try {
+      return await handler(...args)
+    } catch (error) {
+      const value = error && typeof error === 'object' ? error as Record<string, unknown> : {}
+      console.error('[api] unhandled route error', {
+        requestId,
+        name: typeof value.name === 'string' ? value.name : 'Error',
+        code: typeof value.code === 'string' ? value.code : undefined,
+      })
+      return fail(500, 'internal_error', `Request failed. Reference: ${requestId}`)
+    }
+  }
+}
+
 const MAX_JSON_BODY_BYTES = 256 * 1024
 
 export async function parseBody<T extends z.ZodType>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
@@ -86,9 +104,20 @@ export const clientIp = (req: Request) => {
 export function originOk(req: Request): boolean {
   const origin = req.headers.get('origin')
   if (!origin) return true
-  const host = req.headers.get('host')
   try {
-    return new URL(origin).host === host
+    const parsedOrigin = new URL(origin)
+    const allowedOrigins = new Set<string>()
+    const appUrl = process.env.APP_URL
+    if (appUrl) {
+      try { allowedOrigins.add(new URL(appUrl).origin) } catch { /* invalid APP_URL is rejected by env validation */ }
+    }
+    try { allowedOrigins.add(new URL(req.url).origin) } catch { /* malformed request URL */ }
+    const host = req.headers.get('host')
+    const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+    if (host && forwardedProto && /^[a-z][a-z0-9+.-]*$/.test(forwardedProto)) {
+      allowedOrigins.add(`${forwardedProto}://${host.toLowerCase()}`)
+    }
+    return allowedOrigins.has(parsedOrigin.origin)
   } catch {
     return false
   }

@@ -1,56 +1,61 @@
 # Production checklist
 
-What is done, what you must do, and what is deliberately not here.
+This document reflects the current implementation. Re-run the checks after every production release.
 
-## Done in this build
+## Implemented controls
 
-| Area | State |
+| Area | Current behavior |
 | --- | --- |
-| Configuration | `lib/env.ts` validates `DATABASE_URL` and `ENCRYPTION_KEY` and refuses to run half-configured |
-| Auth | scrypt passwords, opaque 256-bit sessions stored as SHA-256, 12h idle / 30d absolute, rotation on login, server-side kill on logout |
-| Password reset | single-use hashed token, 30-minute expiry, generic answer that cannot enumerate accounts, **all other sessions destroyed on reset** |
-| Rate limits | Redis (Upstash REST) when `REDIS_URL` is set, per-process otherwise — `/api/health` says which |
-| CSP | per-request nonce with `strict-dynamic`; `script-src` no longer allows inline |
-| Tenant isolation | `workspace_id` from the session only; OAuth tokens sealed with AES-256-GCM and AAD-bound to the workspace and connector row |
-| Authorization order | every route answers 401 before it answers 503: infrastructure state is never leaked to an anonymous caller |
-| Error handling | `error.tsx`, `global-error.tsx`, `not-found.tsx`, and a clear "database not configured" screen instead of a login loop |
-| SEO | `robots.txt` keeps `/app` out of search; `sitemap.xml` covers the public pages |
-| Legal | `/privacy` and `/terms`, written to match what the code actually does |
-| Sessions UI | "Sign out everywhere" in settings |
-| Deploy | `railway.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml` (Postgres + app, one command) |
-| Audit | `npm run audit` — 45 checks, exits non-zero on any failure |
+| Runtime configuration | `DATABASE_URL` and `ENCRYPTION_KEY` are required; `APP_URL` is used for canonical links and OAuth redirects. |
+| Passwords | scrypt password hashing with per-user salts. |
+| Sessions | Opaque random tokens; only hashes are stored. Cookies are HttpOnly, Secure in production and SameSite=Lax. |
+| Email verification | Signup requires a configured mail transport. Accounts are removed if verification mail cannot be delivered. Login refuses unverified accounts. |
+| Password reset | Single-use, hashed, 30-minute tokens; generic responses; all existing sessions are revoked after a successful reset. Tokens are never returned by public endpoints. |
+| MFA | TOTP and one-time recovery codes are implemented. TOTP secrets are encrypted at rest. |
+| Rate limits | Atomic Redis Lua limiter when `REDIS_URL` is configured; configured Redis failure is fail-closed. Without Redis, a bounded in-process fallback is used and is suitable only for one app replica. |
+| Request bodies | Streaming bounded readers protect JSON, form-data and raw webhook payloads. |
+| Tenant isolation | Workspace context is derived from the authenticated session and enforced in server-side queries. |
+| Connector credentials | AES-256-GCM encryption with workspace/connector-bound associated data. |
+| CSRF and headers | Origin guard for mutating browser requests; security headers and per-request nonce CSP. |
+| Outbound requests | HTTPS-only pinned outbound client, public-address validation, no redirects, request size and timeout bounds. |
+| Errors | Stable JSON error boundary; internal errors are logged without exposing SQL or secrets to clients. |
+| Database | PostgreSQL. Supabase public API roles have no application-table privileges; the server uses a privileged database role, so API tenant isolation remains a critical server-side boundary. |
 
-## What you must do before the first client
+## Required before public customer onboarding
 
-1. `openssl rand -base64 32` → `ENCRYPTION_KEY`. Store it in a password manager. Rotating it forces every OAuth connection to be re-made.
-2. Point `APP_URL` at the real origin — OAuth redirect URIs and reset links are built from it.
-3. Set `REDIS_URL` if you run more than one instance, or accept per-instance limits.
-4. Set `RESEND_API_KEY` (or `MAIL_WEBHOOK_URL`) so password reset actually emails. Without it the link is returned in the API response for the operator, and the UI says so.
-5. Configure database backups. LEads does not back up your database; your host does.
-6. Register the OAuth apps you need (Google, Meta) and add the redirect URIs from `docs/connectors.md`.
+1. Configure a verified transactional email transport:
+   - Resend: `RESEND_API_KEY` and a verified `MAIL_FROM` address; or
+   - a trusted HTTPS mail relay: `MAIL_WEBHOOK_URL`.
+2. Set `APP_URL` to the exact HTTPS production origin.
+3. Test signup, mailbox verification, login, password reset, session revocation and MFA using a disposable test account.
+4. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
+5. Configure automated database backups with retention and alerts. Perform a restore into a separate database and record the recovery time. A backup that has never been restored is unverified.
+6. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
+7. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
+8. Confirm the repository is private if the source is intended to remain confidential.
 
-## Deliberately not built
+## Single-replica vs scaled deployment
 
-- **2FA / TOTP.** The schema has room (`users.disabled_at`), the UI does not. Add it before you sell to a company with compliance requirements.
-- **Email verification on signup.** Friction without much benefit at this size; the invite flow is what actually gates access.
-- **Multi-region or read replicas.** One Postgres, one app. Scale the database before you scale the app.
-- **Audit log retention policy.** Rows accumulate. Add a nightly `delete from audit_log where created_at < now() - interval '1 year'` when it matters.
-- **SMTP transport.** Resend or a webhook only; SMTP would need a dependency that is not tested here.
+- One replica without Redis: process-local rate limiting; counters reset on restart.
+- Multiple replicas: configure shared Redis first. Do not treat the in-memory fallback as distributed protection.
+- If Redis is configured but unavailable, requests protected by the limiter fail closed rather than silently weakening limits.
 
-## Verify a deployment in five minutes
+## Five-minute smoke checks
 
 ```bash
-curl -s https://your-app/api/health | jq
-#   ok: true, database: "postgres", encryption: "configured",
-#   rateLimit: "redis", mail: "configured"
-
-npm run audit https://your-app
-#   45 checks, FAILED=0
+curl -i https://YOUR_APP/api/health
+npm run audit https://YOUR_APP
 ```
 
-Then sign up, add three leads by hand, open `/app/pipeline`, move one forward, mark one lost and give a reason, and check `/app/reports` shows a win rate.
+Then exercise signup and verification with a disposable mailbox, sign in, create/update/delete a test lead, import/export a CSV, check workspace boundaries, test password reset and MFA, and clean up the test account and records.
 
+## Known operational limits
+
+- LEads does not itself perform database backups; configure and verify them at the database host.
+- Email and Redis are external services and require operator-provided credentials.
+- Current Supabase application access uses a privileged database role that bypasses RLS. Tenant isolation is therefore enforced by application queries and tests; do not claim database-enforced tenant isolation.
+- A full penetration test, independent security certification and production disaster-recovery exercise have not been completed merely by passing CI.
 
 ## Supabase-backed Railway deployment
 
-For production with Supabase, apply and verify database migrations before deploying the application. Set SCHEMA_MANAGED_EXTERNALLY=true so the web process does not run DDL at request time. Use the exact Supabase Session Pooler URI copied from the Connect dialog when Railway requires IPv4. Keep DATABASE_SSL_REJECT_UNAUTHORIZED=true, retain the existing ENCRYPTION_KEY, and set PLATFORM_ADMIN_EMAIL for the intended platform owner. See docs/deploy-railway.md.
+Apply and verify database migrations before deploying. Set `SCHEMA_MANAGED_EXTERNALLY=true` when migrations are managed outside the web process. Use the Supabase Session Pooler URI where IPv4 connectivity requires it. Keep TLS certificate verification enabled and preserve the existing encryption key unless you have a planned connector re-encryption/reconnection procedure. See [deploy-railway.md](./deploy-railway.md).

@@ -41,6 +41,10 @@ This document reflects the current implementation. Re-run the checks after every
 8. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
 9. Confirm the repository is private if the source is intended to remain confidential.
 
+## Repository automation
+
+The CI gate is consolidated in `.github/workflows/ci.yml` and runs on Node 24 with immutable SHA-pinned first-party actions. The old duplicate CI and one-time stale-file cleanup workflows were removed. The mobile ZIP extraction workflow is manual-only, rejects unsafe archive paths and opens a pull request rather than pushing directly to `main`.
+
 ## Automated off-site backups (free-first)
 
 The repository includes `.github/workflows/backup.yml`. It runs daily at 02:15 UTC or manually from GitHub Actions. It:

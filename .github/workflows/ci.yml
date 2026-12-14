@@ -15,19 +15,19 @@ concurrency:
 
 jobs:
   verify:
-    name: Tests and production build
+    name: Tests, audit, build and smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install locked dependencies
@@ -35,8 +35,28 @@ jobs:
 
       - name: Audit dependencies
         run: npm audit --audit-level=low
+
       - name: Run unit and security tests
         run: npm test
 
+      - name: Type check
+        run: npx tsc --noEmit
+
       - name: Build production application
         run: npm run build
+
+      - name: Start production server and run security smoke audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm start > /tmp/leads-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null
+          npm run audit -- http://127.0.0.1:3000

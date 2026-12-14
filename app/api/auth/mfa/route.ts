@@ -2,7 +2,7 @@ import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hashPassword, hashToken, verifyPassword } from '@/lib/crypto'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 import { generateSecret, otpauthUri, recoveryCodes, verifyTotp } from '@/lib/totp'
 
@@ -31,7 +31,9 @@ export async function POST(req: Request) {
   const gate = await limit(`mfa:${session.userId}`, 10, 5 * 60_000)
   if (!gate.ok) return fail(429, 'rate_limited', 'Too many attempts. Wait a few minutes.')
 
-  const body = (await req.json().catch(() => ({}))) as { action?: string; code?: string; password?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { action?: string; code?: string; password?: string }
   const ip = clientIp(req)
 
   if (body.action === 'setup') {

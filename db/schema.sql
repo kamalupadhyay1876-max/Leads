@@ -338,3 +338,16 @@ alter table workspaces add constraint workspaces_plan_check check (plan in ('tri
 alter table workspaces add column if not exists timezone text not null default 'Asia/Kolkata';
 -- which events raise an in-app notification; jsonb so a new switch needs no migration
 alter table workspaces add column if not exists prefs jsonb not null default '{"notifyNewLead":true,"notifyStageChange":false,"notifyPayment":true,"maskPhones":true}'::jsonb;
+
+
+-- Keep every public application table closed to direct Data API roles by default.
+-- The LEads server uses a private PostgreSQL connection and enforces workspace ownership
+-- in its route handlers; no anon/authenticated policies are intended.
+do $$
+declare
+  item record;
+begin
+  for item in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', item.tablename);
+  end loop;
+end $$;

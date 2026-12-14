@@ -17,6 +17,7 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
 | P1 | Database backup + isolated restore drill | Blocked on backup destination and owner approval | Encrypted off-site backup exists; restore to a separate DB passes; recovery steps recorded |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
+| P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
 | P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
@@ -37,7 +38,8 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 1. Merge and deploy PR #36 only after both CI workflows pass.
 2. Verify the deployed release: health endpoint, root/login/signup, favicon and removal of the probe file. Confirm no new 5xx in Railway logs.
-3. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
+3. Set the password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
+4. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
 4. Make the repository private before placing any customer-related deployment artefacts or test evidence in GitHub.
 5. Configure an encrypted off-site backup target, schedule exports, and restore into a separate Supabase project/database before relying on it.
 6. Add Upstash Redis before enabling multiple app replicas. Test Redis outage and ensure protected requests fail closed.

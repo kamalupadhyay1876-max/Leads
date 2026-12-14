@@ -14,10 +14,10 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `d2c70f9d49dba6fb02abc66697471e5da2fb1299` (PR #57). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest Railway deployment is `6c7a30d68d12767e8117d867a41a27680cdcf96d` (documentation-only refresh); the latest application-code release is `d2c70f9d49dba6fb02abc66697471e5da2fb1299` (PR #57). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
 
-Latest main CI passed:
-- Full-history Gitleaks: 735 commits scanned, no leaks found.
+Latest main CI passed (740 commits scanned in the latest full-history secret scan):
+- Full-history Gitleaks: 740 commits scanned, no leaks found.
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
 - Source-level security assertions: 115 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
@@ -25,7 +25,7 @@ Latest main CI passed:
 - Tenant-isolation scanner: 74 SQL statements across 14 tenant-owned tables; 0 findings.
 - TypeScript, production build and production-server smoke audit passed.
 
-This review includes a full-history Gitleaks scan across 735 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
+This review includes a full-history Gitleaks scan across 740 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
 
 ## Scorecard
 
@@ -87,7 +87,7 @@ This review includes a full-history Gitleaks scan across 735 commits. It reporte
 
 ### PR #46 — full-history secret scanning
 - Done — merged and deployed. CI downloads the MIT-licensed Gitleaks CLI, verifies its SHA-256 digest and scans all refs/full Git history.
-- Scan covered 735 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
+- Scan covered 740 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
 - The allowlist is one fingerprint only; no broad path/rule suppression.
 
 

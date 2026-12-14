@@ -36,7 +36,7 @@ This document reflects the current implementation. Re-run the checks after every
    `postgresql://leads_runtime_login.qczicmuuwctjslhukrbi:<PASSWORD>@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require`
    Confirm the health endpoint works; the application verifies the active role. Keep the old `DATABASE_URL` only as a rollback path until verification is complete.
 5. Configure shared Redis before adding more than one app replica. Upstash Redis Free currently includes one database, 250 MB, 10 GB monthly bandwidth and 500,000 commands/month; it is suitable for a small pilot, not an SLA-backed high-availability deployment. Set `REDIS_URL` and `REDIS_TOKEN` in Railway, and confirm the endpoint supports `EVAL`. See [Upstash Redis pricing](https://upstash.com/pricing/redis).
-6. Configure the R2 backup secrets and `BACKUP_ENABLED=true` as described below. Then perform a restore into a separate database and record recovery time. A verified uploaded archive is not the same as a verified restore.
+6. Configure the R2 backup secrets and `BACKUP_ENABLED=true` as described below. Then Perform a restore into a separate database and record recovery time. A verified uploaded archive is not the same as a verified restore.
 7. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
 8. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
 9. Confirm the repository is private if the source is intended to remain confidential.

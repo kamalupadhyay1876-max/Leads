@@ -10,7 +10,7 @@ const rows = [
   ['By hand', 'Type one in when someone calls.'],
 ]
 
-export default function Home() {
+export default async function Home() {
   const requestHeaders = await headers()
   console.info(`[route-diagnostic] root-home-page-render path=${JSON.stringify(requestHeaders.get('x-leads-original-path'))}`)
   return (

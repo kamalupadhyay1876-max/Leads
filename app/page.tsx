@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { canSend } from '@/lib/mailer'
 
 const rows = [
   ['Instagram & Facebook ads', 'Meta lead forms pulled through the Graph API, tagged with the ad that paid for them.'],
@@ -9,14 +10,17 @@ const rows = [
   ['By hand', 'Type one in when someone calls.'],
 ]
 
+export const dynamic = 'force-dynamic'
+
 export default function Home() {
+  const signupAvailable = canSend()
   return (
     <main className="mx-auto w-full max-w-[1080px] px-6 py-16 lg:px-10">
       <header className="flex items-baseline justify-between">
         <p className="text-[17px] font-medium tracking-tight">LEads</p>
         <nav className="flex items-center gap-6 text-[14px]">
           <Link href="/login" className="text-ink2 hover:text-ink">Sign in</Link>
-          <Link href="/signup" className="rounded-xl bg-accent px-4 py-2 text-white">Create a workspace</Link>
+          {signupAvailable ? <Link href="/signup" className="rounded-xl bg-accent px-4 py-2 text-white">Create a workspace</Link> : <span className="text-ink3">Pilot signups paused</span>}
         </nav>
       </header>
 
@@ -29,7 +33,7 @@ export default function Home() {
           once; after that you never chase a lead across three apps again.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Start free</Link>
+          {signupAvailable ? <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Start free</Link> : <p className="max-w-[24rem] text-[14px] leading-relaxed text-ink3">New workspace signups are paused until email verification is configured.</p>}
           <Link href="/login" className="rounded-xl border border-line px-5 py-3 text-[15px] text-ink">I have an account</Link>
         </div>
       </section>
@@ -56,7 +60,7 @@ export default function Home() {
       </section>
 
       <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3">
-        <p>LEads · built to run on your own Postgres · <Link href="/signup" className="underline">create a workspace</Link></p>
+        <p>LEads · PostgreSQL-backed lead workspace{signupAvailable ? <> · <Link href="/signup" className="underline">create a workspace</Link></> : null}</p>
       </footer>
     </main>
   )

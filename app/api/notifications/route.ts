@@ -1,6 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +26,9 @@ export async function POST(req: Request) {
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { id?: string; all?: boolean }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { id?: string; all?: boolean }
   if (body.all) {
     await q(`update notifications set read_at = now() where workspace_id = $1 and read_at is null`, [session.workspaceId])
     return json({ ok: true, at: clientIp(req) })

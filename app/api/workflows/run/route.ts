@@ -1,6 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { hasDb, one } from '@/lib/db'
-import { fail, guard, json, notConfigured } from '@/lib/http'
+import { fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { previewWorkflow } from '@/lib/workflow-logic'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +19,9 @@ export async function POST(req: Request) {
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { workflowId?: string; leadId?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { workflowId?: string; leadId?: string }
   if (!body.workflowId || typeof body.workflowId !== 'string') return fail(422, 'missing_workflow', 'Which automation?')
 
   const workflow = await one<{ id: string; graph: unknown }>(

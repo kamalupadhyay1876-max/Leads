@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { one } from '@/lib/db'
-import { clientIp, fail, guard, json } from '@/lib/http'
+import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +15,9 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
 
-  const body = (await req.json().catch(() => ({}))) as { id?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { id?: string }
   if (!body.id) return fail(422, 'missing_id', 'Which connector?')
 
   const connector = await one<{ id: string; kind: string; hook_key: string | null; status: string }>(

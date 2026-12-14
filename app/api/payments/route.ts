@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { PLANS, planFor } from '@/lib/plans'
 import { isVerified, verifyFirstMessage } from '@/lib/verified'
 import { notify } from '@/lib/notify'
@@ -30,7 +30,9 @@ export async function POST(req: Request) {
   if (!(await isVerified(session.userId))) return fail(403, 'verify_first', verifyFirstMessage)
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { plan?: string; utr?: string; note?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { plan?: string; utr?: string; note?: string }
   const plan = PLANS.find((item) => item.id === body.plan)
   if (!plan || plan.id === 'trial') return fail(422, 'bad_plan', 'Pick a paid plan.')
   const utr = (body.utr ?? '').trim()

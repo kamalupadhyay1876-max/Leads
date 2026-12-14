@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { BLUEPRINTS, blueprintFor } from '@/lib/blueprints'
 import { listSettings } from '@/lib/settings'
 import { getEntitlement, upgradeHint } from '@/lib/entitlements'
@@ -45,7 +45,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `automations needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as { blueprintId?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { blueprintId?: string }
   const blueprint = blueprintFor(body.blueprintId ?? '')
   if (!blueprint) return fail(422, 'unknown_blueprint', 'No such blueprint.')
 

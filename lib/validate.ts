@@ -11,7 +11,7 @@ export const signupSchema = z.object({
   password,
   workspace: z.string().trim().min(1, 'Workspace name').max(80),
   slug,
-  acceptedTerms: z.literal(true, { errorMap: () => ({ message: 'Please accept the Terms of Service and Privacy Policy.' }) }),
+  acceptedTerms: z.boolean().refine((value) => value === true, 'Please accept the Terms of Service and Privacy Policy.'),
 })
 
 export const loginSchema = z.object({

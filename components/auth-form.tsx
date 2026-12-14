@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
-export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
+export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'signup'; emailAvailable?: boolean }) {
   const router = useRouter()
   const [form, setForm] = useState({ name: '', email: '', password: '', workspace: '', slug: '', code: '', recoveryCode: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -70,7 +70,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
       <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
         {mode === 'signup'
           ? <>Already have one? <Link href="/login" className="underline">Sign in</Link></>
-          : <><Link href="/signup" className="underline">Create a workspace</Link><Link href="/forgot" className="underline">Forgot your password?</Link></>}
+          : emailAvailable
+          ? <><Link href="/signup" className="underline">Create a workspace</Link><Link href="/forgot" className="underline">Forgot your password?</Link></>
+          : <span className="text-ink3">New signups and password resets are paused until email delivery is configured.</span>}
       </p>
     </form>
   )

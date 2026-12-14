@@ -195,9 +195,14 @@ export async function readTextBody(req: Request, maxBytes = MAX_JSON_BODY_BYTES)
 /* ── rate limits: per process, deliberately simple ─────────────────────── */
 
 const buckets = new Map<string, { count: number; reset: number }>()
+let bucketOperations = 0
 
 export function rateLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now()
+  if (++bucketOperations % 128 === 0 || buckets.size > 10_000) {
+    for (const [storedKey, value] of buckets) if (value.reset <= now) buckets.delete(storedKey)
+  }
+  if (buckets.size >= 50_000 && !buckets.has(key)) return { ok: false, remaining: 0, retryAfter: Math.ceil(windowMs / 1000) }
   const bucket = buckets.get(key)
   if (!bucket || bucket.reset < now) {
     buckets.set(key, { count: 1, reset: now + windowMs })

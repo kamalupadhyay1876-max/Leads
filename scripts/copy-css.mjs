@@ -1,31 +1,23 @@
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import postcss from 'postcss'
+import tailwindcss from 'tailwindcss'
+import autoprefixer from 'autoprefixer'
 
-const buildDir = join(process.cwd(), '.next')
-const publicDir = join(process.cwd(), 'public')
+const root = process.cwd()
+const sourcePath = join(root, 'app', 'globals.css')
+const outputPath = join(root, 'public', 'leads.css')
+const source = readFileSync(sourcePath, 'utf8')
 
-function collectCss(directory) {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) return collectCss(path)
-    return entry.isFile() && entry.name.endsWith('.css') ? [path] : []
-  })
+const result = await postcss([
+  tailwindcss({ config: join(root, 'tailwind.config.ts') }),
+  autoprefixer(),
+]).process(source, { from: sourcePath, to: outputPath })
+
+if (!result.css.includes('.mx-auto') || !result.css.includes('#FBFAF7')) {
+  throw new Error('Compiled global stylesheet is missing expected LEads Tailwind utilities or base tokens; refusing to deploy.')
 }
 
-const files = collectCss(buildDir).sort()
-if (files.length === 0) {
-  throw new Error('Next.js produced no CSS assets anywhere under .next; refusing to deploy an unstyled LEads application.')
-}
-
-mkdirSync(publicDir, { recursive: true })
-const output = files.map((path) => {
-  if (statSync(path).size === 0) throw new Error(`Compiled CSS asset is empty: ${relative(buildDir, path)}`)
-  return readFileSync(path, 'utf8')
-}).join('\n')
-
-if (!output.includes('--tw-') && !output.includes('.mx-auto')) {
-  throw new Error('Compiled stylesheet is missing expected Tailwind utilities; refusing to deploy.')
-}
-
-writeFileSync(join(publicDir, 'leads.css'), output, { encoding: 'utf8', mode: 0o644 })
-console.log(`[css] Published ${files.length} compiled stylesheet(s) as public/leads.css (${Buffer.byteLength(output)} bytes).`)
+mkdirSync(join(root, 'public'), { recursive: true })
+writeFileSync(outputPath, result.css, { encoding: 'utf8', mode: 0o644 })
+console.log(`[css] Compiled original app/globals.css into public/leads.css (${Buffer.byteLength(result.css)} bytes).`)

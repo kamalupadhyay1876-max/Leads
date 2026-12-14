@@ -104,10 +104,12 @@ export async function POST(req: Request) {
       if (!passed && recovery) {
         // a lost phone: one-time codes, hashed at rest, marked used on success
         const row = await one<{ id: string }>(
-          `select id from recovery_codes where user_id = $1 and code_hash = $2 and used_at is null`,
+          `update recovery_codes set used_at = now()
+            where user_id = $1 and code_hash = $2 and used_at is null
+            returning id`,
           [user.id, hashToken(recovery.trim().toUpperCase())],
         )
-        if (row) { await q(`update recovery_codes set used_at = now() where id = $1`, [row.id]); passed = true }
+        if (row) passed = true
       }
 
       if (!passed) {

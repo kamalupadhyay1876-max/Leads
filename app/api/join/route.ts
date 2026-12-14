@@ -2,7 +2,7 @@ import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hashToken } from '@/lib/crypto'
 import { one } from '@/lib/db'
-import { clientIp, fail, guard, json } from '@/lib/http'
+import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in first, then open the link again.')
 
-  const body = (await req.json().catch(() => ({}))) as { token?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { token?: string }
   if (!body.token) return fail(422, 'missing_token', 'That link is incomplete.')
 
   const invite = await one<{ id: string; workspace_id: string; email: string; role: string }>(

@@ -39,10 +39,9 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
 }
 
 export const clientIp = (req: Request) => {
-  // Reverse proxies append the connecting client address; trusting the left-most value lets a
-  // caller spoof X-Forwarded-For and bypass per-IP authentication/webhook limits.
-  const forwarded = req.headers.get('x-forwarded-for')?.split(',').map((part) => part.trim()).filter(Boolean)
-  return forwarded?.at(-1) ?? req.headers.get('x-real-ip') ?? 'unknown'
+  // Railway's public HTTP edge overwrites X-Real-IP with the visitor IP. It does not promise a
+  // fixed X-Forwarded-For hop count. Keep the trust boundary explicit: no XFF fallback.
+  return req.headers.get('x-real-ip')?.trim() || 'unknown'
 }
 
 /**

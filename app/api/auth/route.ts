@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { audit } from '@/lib/audit'
 import { cookieOptions, createSession, destroySession, getSession } from '@/lib/auth'
-import { hashPassword, hashToken, newToken, verifyPassword } from '@/lib/crypto'
+import { hashPassword, hashToken, newToken, verifyPassword, open, seal } from '@/lib/crypto'
 import { hasDb, one, q, tx } from '@/lib/db'
 import { clientIp, fail, guard, json, notConfigured, parseBody, safe } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
@@ -111,7 +111,19 @@ async function postAuth(req: Request) {
       const code = (body as { code?: string }).code ?? ''
       const recovery = (body as { recoveryCode?: string }).recoveryCode ?? ''
 
-      let passed = verifyTotp(user.totp_secret ?? '', code)
+      let storedSecret = user.totp_secret ?? ''
+      let secret = storedSecret
+      try {
+        if (storedSecret.startsWith('v1.')) {
+          secret = open(storedSecret, `totp|${user.id}`)
+        } else if (storedSecret) {
+          // Lazy migration for TOTP secrets created before user-bound encryption.
+          await q(`update users set totp_secret = $1 where id = $2 and totp_secret = $3`, [seal(storedSecret, `totp|${user.id}`), user.id, storedSecret])
+        }
+      } catch {
+        return fail(503, 'mfa_secret_unavailable', 'Authenticator secret could not be safely read. Contact the administrator.')
+      }
+      let passed = verifyTotp(secret, code)
       if (!passed && recovery) {
         // a lost phone: one-time codes, hashed at rest, marked used on success
         const row = await one<{ id: string }>(

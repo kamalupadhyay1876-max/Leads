@@ -34,7 +34,8 @@ check('comparison is constant time', crypto.includes('timingSafeEqual'))
 
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
-check('the app reports whether its database role is a superuser', read('app/api/health/route.ts').includes('rolsuper'))
+check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))
+check('database connection failures are logged with safe diagnostics', read('lib/db.ts').includes('databaseErrorSummary') && read('app/api/health/route.ts').includes('[health] database probe failed'))
 check('a backup script exists', fs.existsSync('scripts/backup.mjs'))
 check('the backup verifies the dump it wrote', read('scripts/backup.mjs').includes('pg_restore'))
 

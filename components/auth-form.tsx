@@ -46,7 +46,7 @@ export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'sig
             <Field label="Workspace address" value={form.slug} onChange={(value) => setForm({ ...form, slug: slugify(value) })} error={errors.slug} placeholder="sharma-interiors" hint="Lowercase letters, numbers and dashes" />
           </>
         )}
-        <Field label="Email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} error={errors.email} autoComplete="email" />
+        <Field label="Account email" type="email" value={form.email} onChange={(value) => setForm({ ...form, email: value })} error={errors.email} autoComplete="email" />
         <Field label="Password" type="password" value={form.password} onChange={(value) => setForm({ ...form, password: value })} error={errors.password} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} hint={mode === 'signup' ? 'At least 10 characters' : undefined} />
 
         {mode === 'login' && needsCode && !useRecovery && (
@@ -71,8 +71,8 @@ export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'sig
         {mode === 'signup'
           ? <>Already have one? <Link href="/login" className="underline">Sign in</Link></>
           : emailAvailable
-          ? <><Link href="/signup" className="underline">Create a workspace</Link><Link href="/forgot" className="underline">Forgot your password?</Link></>
-          : <span className="text-ink3">New signups and password resets are paused until email delivery is configured.</span>}
+          ? <Link href="/signup" className="underline">Create a workspace</Link>
+          : <span className="text-ink3">New signups are available. Use your account email to sign in.</span>}
       </p>
     </form>
   )

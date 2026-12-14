@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { one, q } from '@/lib/db'
-import { clientIp, fail, guard, json } from '@/lib/http'
+import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 import { leadQuota } from '@/lib/limits'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +26,9 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
 
-  const body = (await req.json().catch(() => null)) as { csv?: string; connectorId?: string } | null
+  const parsedBody = await readJsonObject(req, 450 * 1024)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { csv?: string; connectorId?: string }
   const csv = body?.csv?.trim()
   if (!csv) return fail(422, 'empty', 'Paste a CSV first.')
   if (csv.length > 400_000) return fail(413, 'too_large', 'Keep it under 400 KB per import.')
@@ -49,8 +51,14 @@ export async function POST(req: Request) {
     return fail(422, 'no_columns', 'Add a name, phone or email column so rows can be matched.')
   }
 
-  let connectorId = body?.connectorId ?? null
-  if (!connectorId) {
+  let connectorId = typeof body.connectorId === 'string' ? body.connectorId : null
+  if (connectorId) {
+    const ownedConnector = await one<{ id: string }>(
+      `select id from connectors where id = $1 and workspace_id = $2`,
+      [connectorId, session.workspaceId],
+    )
+    if (!ownedConnector) return fail(404, 'connector_not_found', 'That connector is not part of this workspace.')
+  } else {
     const created = await one<{ id: string }>(
       `insert into connectors (workspace_id, kind, label) values ($1,'csv','CSV import') returning id`,
       [session.workspaceId],

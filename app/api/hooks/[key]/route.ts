@@ -1,6 +1,6 @@
 import { audit } from '@/lib/audit'
 import { one, q } from '@/lib/db'
-import { clientIp, fail, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, json, notConfigured, readJsonObject, readFormData, readTextBody } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 import { hasDb } from '@/lib/db'
 import { leadQuota } from '@/lib/limits'
@@ -43,12 +43,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
 
   const type = req.headers.get('content-type') ?? ''
   let body: Record<string, unknown> = {}
-  try {
-    if (type.includes('application/json')) body = (await req.json()) as Record<string, unknown>
-    else if (type.includes('form')) body = Object.fromEntries((await req.formData()).entries())
-    else body = { raw: await req.text() }
-  } catch {
-    return fail(400, 'bad_body', 'Send JSON or form data.')
+  if (type.includes('application/json')) {
+    const parsed = await readJsonObject(req)
+    if (!parsed.ok) return parsed.response
+    body = parsed.data
+  } else if (type.includes('form')) {
+    const parsed = await readFormData(req)
+    if (!parsed.ok) return parsed.response
+    body = Object.fromEntries(parsed.data.entries())
+  } else {
+    const parsed = await readTextBody(req)
+    if (!parsed.ok) return parsed.response
+    body = { raw: parsed.data }
   }
 
   const name = pick(body, ['name', 'full_name', 'fullName', 'customer_name', 'firstName'])

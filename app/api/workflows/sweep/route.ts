@@ -1,8 +1,10 @@
+import { timingSafeEqual } from 'node:crypto'
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
 import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
 import { idleLeads } from '@/lib/calling'
 import { emit, type Graph } from '@/lib/orchestrator'
+import { limit } from '@/lib/ratelimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,11 +15,17 @@ export const dynamic = 'force-dynamic'
 export async function POST(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
-  const secret = req.headers.get('x-sweep-secret') ?? ''
-  const expected = process.env.SWEEP_SECRET ?? ''
+  const ip = clientIp(req)
+  const gate = await limit(`workflow-sweep:${ip}`, 10, 60_000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many workflow sweeps. Wait a moment.')
+
+  const secret = Buffer.from(req.headers.get('x-sweep-secret') ?? '')
+  const expected = Buffer.from(process.env.SWEEP_SECRET ?? '')
+  // Require at least 256 bits and compare equal-length buffers in constant time.
+  const validSecret = expected.length >= 32 && secret.length === expected.length && timingSafeEqual(secret, expected)
   const session = await getSession().catch(() => null)
 
-  if (!session && (!expected || secret !== expected)) {
+  if (!session && !validSecret) {
     return fail(401, 'unauthorised', 'Sign in, or send the sweep secret.')
   }
   if (!hasDb()) return notConfigured()
@@ -39,5 +47,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return json({ ok: true, workspaces: workspaces.length, fired, at: clientIp(req) })
+  return json({ ok: true, workspaces: workspaces.length, fired })
 }

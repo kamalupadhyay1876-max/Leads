@@ -10,7 +10,7 @@ export function pool(): Pool {
       connectionString: url,
       // a Unix-socket URL (host=/path) never uses TLS, and Railway/Heroku-style local links are
       // plain TCP. Only a remote host needs SSL.
-      ssl: /localhost|127\.0\.0\.1|host=\/|host=%2F/.test(url) ? undefined : { rejectUnauthorized: false },
+      ssl: /localhost|127\.0\.0\.1|host=\/|host=%2F/.test(url) ? undefined : { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' },
       // 20–30 tenants share this. Ten connections, and every one of them is on a leash: a runaway
       // query is cancelled by the server, not left holding a slot until someone notices.
       max: 10,
@@ -47,7 +47,7 @@ export async function q<T = Record<string, unknown>>(sql: string, params: unknow
 /** The schema is a precondition of every statement, not a favour the caller has to remember. */
 let schemaOnce: Promise<void> | null = null
 function ensureSchemaOnce(): Promise<void> {
-  if (!hasDb()) return Promise.resolve()
+  if (!hasDb() || process.env.SCHEMA_MANAGED_EXTERNALLY === 'true') return Promise.resolve()
   // the schema file itself must not recurse into this
   if (runningSchema) return Promise.resolve()
   if (!schemaOnce) schemaOnce = ensureSchema().catch((error) => { schemaOnce = null; throw error })
@@ -79,7 +79,7 @@ export async function tx<T>(fn: (client: { query: (sql: string, params?: unknown
 /** Applied once per process; every statement is idempotent. */
 export async function ensureSchema() {
   checkEnvOnce()
-  if (!hasDb()) return
+  if (!hasDb() || process.env.SCHEMA_MANAGED_EXTERNALLY === 'true') return
   runningSchema = true
   if (!g.__leadsSchema) {
     const fs = await import('node:fs/promises')

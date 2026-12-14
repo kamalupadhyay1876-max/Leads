@@ -22,6 +22,8 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Gate public signup until email transport is verified | Done — PR #41 merged/deployed | Homepage CTA and signup form remain paused until `canSend()` is true |
 | P1 | Gate password-reset form and email-dependent login links | Done — PR #43 merged/deployed | Login remains available; signup/reset links and forgot-password form are hidden until email is configured |
 | P1 | Add full-history secret scanning | Done — PR #46 merged/deployed | MIT Gitleaks CLI scans all refs/history; 686 commits scanned with one exact public RFC test-vector fingerprint exception |
+| P1 | Harden scheduled workflow sweep endpoint | Done — PR #51 merged/deployed | 256-bit minimum secret, constant-time comparison, trusted-IP rate limit and no caller-IP echo; CI and production deployment passed |
+| P1 | Configure workflow sweep secret and schedule | Owner configuration required | Set a random 32-byte-or-longer `SWEEP_SECRET` in Railway and configure a scheduled caller; test one workspace safely |
 | P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
 | P1 | Replace elevated postgres runtime login with restricted runtime role | Role pair provisioned; password hash now exists; Railway variable still missing | Add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using the password already stored by the owner; confirm app role self-check and health; keep old URL for rollback |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
@@ -30,7 +32,7 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
 | P2 | Observability and alerting | Not yet complete | Error alerts, uptime alerts, DB saturation signals and rate-limit metrics tested |
 | P2 | Performance/load test | Not yet complete | p50/p95/p99 captured under representative load; no unbounded pool/queue growth |
-| P2 | Resolve homepage crawler metadata discrepancy | Not yet complete / source appears correct | Next metadata declares index/follow and robots.txt allows `/`; verify raw HTTP `X-Robots-Tag`/meta response and custom-domain indexing before SEO launch |
+| P2 | Resolve homepage crawler metadata discrepancy | Confirmed live issue; source mismatch unresolved | Browser inspection found actual `<meta name="robots" content="noindex, nofollow">` on `/`, `/login` and `/signup`; no `X-Robots-Tag` header. Root layout source declares index/follow. Fix generated metadata and add canonical URL before SEO launch |
 | P1 | Publish monitored support/privacy contact and complete DPA/subprocessor/retention review | Owner action required | Public users have a real contact channel and reviewed data-processing terms |
 | P1 | Implement full workspace deletion and backup-retention deletion process | Not yet complete | Owner can delete a workspace and confirm backup copies expire under documented retention |
 | P3 | Billing/entitlement and legal review | Not yet complete | Provider sandbox tests, entitlement tests, terms/privacy review and data deletion/export checks |
@@ -40,8 +42,8 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 - Supabase project: `ACTIVE_HEALTHY`, PostgreSQL 17.12, Sydney (`ap-southeast-2`).
 - Supabase security/performance/health advisor checks: no warning/critical findings. Informational lint still reports 21 RLS-enabled tables with no policies; `anon` and `authenticated` have no application-table grants. Runtime role still uses `BYPASSRLS`, so app-layer tenant scoping remains the isolation boundary.
 - Informational performance lint reports 38 unused-index candidates; do not drop these without query-plan evidence.
-- Railway has no `DATABASE_URL_LEAST_PRIVILEGE`, `RESEND_API_KEY`, `MAIL_FROM` or `REDIS_URL` variable names at last inspection. Secret values were not read.
-- All 21 public application tables currently report zero rows; no production records were changed during the audit.
+- Railway has no `DATABASE_URL_LEAST_PRIVILEGE`, `RESEND_API_KEY`, `MAIL_FROM`, `REDIS_URL` or `SWEEP_SECRET` variable names at last inspection. Secret values were not read. Secret values were not read.
+- All 21 public application tables currently report zero rows in the latest inspected database snapshot; no production records were changed during the audit. The latest Singapore deploy had one transient `EAI_AGAIN` DNS resolution failure to the Sydney Supabase pooler; subsequent health probes recovered to PostgreSQL HTTP 200, with no repeated error in the sampled deploy log.
 
 ## Free-first provider research
 
@@ -54,7 +56,7 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 ## Safe execution order
 
-1. PR #35, #36, #37, #38, #41, #43, #46 and #48 are merged and deployed. App runs one replica in Railway Singapore; database remains in Supabase Sydney. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
+1. PR #35, #36, #37, #38, #41, #43, #46, #48 and #51 are merged and deployed. Latest code commit `5f14d5a` is live in Railway Singapore; health is HTTP 200 and PostgreSQL is connected. App runs one replica in Railway Singapore; database remains in Supabase Sydney. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous access checks returned HTTP 401 on 20 sensitive GET API routes, including leads, API keys, audit, auth/MFA/sessions, blueprints, bots, calls, connectors, notifications, overview, payments, platform overview/payments, reports, settings, team, workflows, workspace and workspaces.
 2. PR #39, #41, #43, #46 and #48 are merged/deployed: CI and all production Docker stages run Node 24, full-history Gitleaks scanning passes, obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready. Old overlapping PRs #11, #31 and #32 are closed as superseded.
 3. The `leads_runtime_login` password hash is now present in Supabase; do not rotate it again casually. Add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE` using the password in the owner's password manager, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
 4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.

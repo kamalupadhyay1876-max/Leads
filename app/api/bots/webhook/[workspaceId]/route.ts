@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { audit } from '@/lib/audit'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, json, notConfigured, readTextBody } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 import { resolveCredential } from '@/lib/settings'
 import { templateFor } from '@/lib/bot-templates'
@@ -59,7 +59,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ workspa
   const gate = await limit(`bot:${workspaceId}:${clientIp(req)}`, 120, 60_000)
   if (!gate.ok) return fail(429, 'rate_limited', 'Too many events.')
 
-  const raw = await req.text()
+  const rawBody = await readTextBody(req)
+  if (!rawBody.ok) return rawBody.response
+  const raw = rawBody.data
   const signature = req.headers.get('x-hub-signature-256') ?? ''
   const appSecret = await secretFor(workspaceId, 'META_APP_SECRET')
   if (!appSecret) return fail(409, 'no_secret', 'Set META_APP_SECRET under Settings → Credentials first.')

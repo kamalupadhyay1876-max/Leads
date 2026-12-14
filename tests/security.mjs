@@ -50,6 +50,7 @@ check('API key labels are schema-validated', read('app/api/apikeys/route.ts').in
 check('invite token type and length are validated', read('app/api/join/route.ts').includes('body.token.length > 200'))
 check('OAuth exchange regression tests are part of npm test', read('package.json').includes('test:oauth'))
 check('Meta Graph API calls use current v27.0 endpoints', ['lib/connectors.ts', 'lib/meta-provision.ts', 'app/api/bots/route.ts', 'app/api/bots/webhook/[workspaceId]/route.ts'].every((file) => read(file).includes('v27.0')))
+check('legacy favicon.ico requests redirect to the first-party SVG', fs.existsSync('app/favicon.ico/route.ts') && read('app/favicon.ico/route.ts').includes('Response.redirect'))
 check('expired Meta Graph API versions are absent from runtime connectors', !['lib/connectors.ts', 'lib/meta-provision.ts', 'app/api/bots/route.ts', 'app/api/bots/webhook/[workspaceId]/route.ts'].some((file) => read(file).includes('v20.0') || read(file).includes('v21.0')))
 
 console.log('\n3 · database')

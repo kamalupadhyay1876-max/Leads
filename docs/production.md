@@ -62,7 +62,8 @@ R2 encrypts objects at rest with AES-256 and protects transport with TLS. Keep t
    - `DATABASE_CA_CERT_BASE64` (copy the existing CA certificate variable from Railway);
    - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
 4. Add an R2 lifecycle rule for prefix `leads/` to expire objects after 14 days. This bounds storage use.
-5. Run **Actions → LEads database backup → Run workflow** once. Confirm the workflow reports that the remote archive was downloaded and verified.
+5. Add the repository Actions variable `BACKUP_ENABLED=true` only after all secrets and the bucket lifecycle rule are configured. The scheduled job stays skipped until this switch is enabled.
+6. Run **Actions → LEads database backup → Run workflow** once. Confirm the workflow reports that the remote archive was downloaded and verified.
 
 Cloudflare's current Standard free allowance is 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. Usage beyond the allowance can incur charges; monitor usage. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 

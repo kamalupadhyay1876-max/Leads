@@ -48,7 +48,7 @@ check('email verification token is consumed atomically and rate limited', read('
 check('health route can compare internal Next route status with external edge status', read('app/api/health/route.ts').includes('hostname: \'127.0.0.1\'') && read('app/api/health/route.ts').includes("from 'node:http'") && read('app/api/health/route.ts').includes('loginCanonical') && read('middleware.ts').includes("x-leads-original-path") && read('app/app/layout.tsx').includes("const originalPath = requestHeaders.get('x-leads-original-path')"))
 check('password reset never returns a token to unauthenticated callers', !read('app/api/auth/reset/route.ts').includes('operatorNote') && !read('app/api/auth/reset/route.ts').includes('Link: ${link}'))
 check('generic webhooks use pinned public HTTPS egress', read('lib/orchestrator.ts').includes('postJsonHttps(action.url') && read('lib/outbound.ts').includes('lookup(hostname'))
-check('CSV export neutralizes spreadsheet formula injection', read('app/api/leads/export/route.ts').includes("^[\\\\u0000-\\\\u0020]*[=+\\\\-@]"))
+check('CSV export neutralizes spreadsheet formula injection', read('app/api/leads/export/route.ts').includes(String.raw\`^[\u0000-\u0020]*[=+\-@]\`))
 check('CSV imports cannot attach another workspace connector', read('app/api/import/route.ts').includes('where id = $1 and workspace_id = $2'))
 check('Slack webhooks are restricted to official endpoints', read('lib/orchestrator.ts').includes("allowedHosts: ['hooks.slack.com', 'hooks.slack-gov.com']"))
 check('rate limiting uses Railway edge-overwritten X-Real-IP without an untrusted XFF fallback', read('lib/http.ts').includes("req.headers.get('x-real-ip')") && !read('lib/http.ts').includes('x-forwarded-for'))

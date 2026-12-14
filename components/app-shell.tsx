@@ -12,6 +12,9 @@ const nav = [
   { href: '/app/pipeline', label: 'Pipeline' },
   { href: '/app/reports', label: 'Reports' },
   { href: '/app/connectors', label: 'Sources' },
+  { href: '/bots', label: 'Bots' },
+  { href: '/automations', label: 'Automations' },
+  { href: '/library', label: 'Library' },
   { href: '/app/team', label: 'Team' },
   { href: '/app/settings', label: 'Settings' },
 ]
@@ -66,12 +69,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* phone: the five things a person does daily, under the thumb */}
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 backdrop-blur-sm lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="mx-auto flex max-w-[520px] items-stretch justify-between px-2">
+        <div className="mx-auto flex w-max min-w-full items-stretch justify-start gap-1 overflow-x-auto px-2">
           {nav.slice(0, 5).map((item) => {
             const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href)
             return (
               <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
-                className={`flex flex-1 flex-col items-center gap-0.5 px-1 py-2.5 text-[11px] transition-colors ${active ? 'text-ink' : 'text-ink3'}`}>
+                className={`flex shrink-0 flex-col items-center gap-0.5 px-3 py-2.5 text-[11px] transition-colors ${active ? 'text-ink' : 'text-ink3'}`}>
                 <span className={`h-1 w-1 rounded-full transition-colors ${active ? 'bg-ink' : 'bg-transparent'}`} />
                 {item.label}
               </Link>

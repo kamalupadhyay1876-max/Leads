@@ -63,6 +63,9 @@ Until then, XSS rests on React's escaping plus the CSP's other directives, not o
 
 - No in-memory mode. Without `DATABASE_URL` the API returns 503 rather than pretending to store leads.
 - Password reset uses a 30-minute, single-use hashed token; password update and session revocation run in one transaction. Delivery still requires a configured mail transport.
+- Signup fails closed when no mail transport is configured; a user/workspace is only retained after verification email delivery succeeds. Public signup responses never contain verification tokens or URLs.
+- Platform-admin bootstrap is granted only after the configured admin email has completed mailbox verification; matching an email string at signup is not sufficient.
+- Email-verification tokens are consumed atomically with the verified timestamp and platform-admin promotion.
 - TOTP MFA and one-time recovery codes are implemented; recovery codes are consumed atomically.
 - Rate limits use Redis when configured and otherwise fall back to per-process memory. The current production environment has no Redis variables, so the fallback is not globally shared across multiple app replicas.
 

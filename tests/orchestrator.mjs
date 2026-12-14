@@ -47,7 +47,9 @@ check('case-insensitive placeholders', render('Hi {{NAME}}', lead) === 'Hi Rohit
 
 // every shipped blueprint must be installable, or the library hands out broken workflows
 const { BLUEPRINTS } = await import('./.blueprints.mjs')
-check('there are at least 16 blueprints', BLUEPRINTS.length >= 16, String(BLUEPRINTS.length))
+check('there are at least 36 blueprints after the 20-template expansion', BLUEPRINTS.length >= 36, String(BLUEPRINTS.length))
+const addedBlueprintIds = ['ai-intent-brief','ai-qualification-brief','ai-next-action','ai-reply-draft','ai-call-brief','ai-objection-coach','ai-loss-review','ai-win-handoff','new-lead-app-alert','high-value-app-alert','facebook-lead-alert','instagram-lead-alert','email-contact-ready','phone-contact-ready','qualified-stage-alert','won-deal-alert','lost-deal-review-alert','won-payment-link','qualified-whatsapp-confirm','won-telegram-alert']
+check('all 20 newly added blueprint ids exist', addedBlueprintIds.every((id) => BLUEPRINTS.some((b) => b.id === id)))
 check('blueprint ids are unique', new Set(BLUEPRINTS.map((b) => b.id)).size === BLUEPRINTS.length)
 check('blueprint names are unique', new Set(BLUEPRINTS.map((b) => b.name)).size === BLUEPRINTS.length)
 for (const blueprint of BLUEPRINTS) {

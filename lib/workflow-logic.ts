@@ -103,7 +103,7 @@ export function previewWorkflow(graph: unknown, lead: LeadLike): WorkflowPreview
       'notify.owner': 'Notify the workspace owner',
       'slack.notify': 'Post a message to the connected Slack channel',
       'telegram.send': 'Send a Telegram message',
-      'payment.link': `Create a payment link for ${String(action.amount ?? 'an unspecified amount')}`,
+      'payment.link': `Create a payment link for ${Number(action.amount) > 0 ? action.amount : Number(lead.value) > 0 ? `the recorded lead value ₹${lead.value}` : 'an amount that must be configured'}`,
       'ai.complete': 'Generate an AI-assisted result',
       'notify.app': 'Create an in-app notification',
     }
@@ -115,7 +115,7 @@ export function previewWorkflow(graph: unknown, lead: LeadLike): WorkflowPreview
       : kind === 'call.place' ? Boolean(action.script && lead.phone)
       : kind === 'notify.owner' ? Boolean(action.message)
       : kind === 'slack.notify' || kind === 'telegram.send' || kind === 'notify.app' ? Boolean(action.message)
-      : kind === 'payment.link' ? Number(action.amount) > 0
+      : kind === 'payment.link' ? (Number(action.amount) > 0 || Number(lead.value) > 0)
       : Boolean(action.prompt)
     return { step: index + 1, kind, description: descriptions[kind], configured }
   })

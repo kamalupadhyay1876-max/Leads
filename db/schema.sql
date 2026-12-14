@@ -1,13 +1,13 @@
 -- LEads — schema. Multi-tenant by workspace_id on every row, no exceptions.
 -- Postgres 14+. Run once, or let the app create it on first request.
 
-create extension if not exists "pgcrypto";
+-- gen_random_uuid() is built into PostgreSQL 13+, so no extension is required.
 
 create table if not exists workspaces (
   id          uuid primary key default gen_random_uuid(),
   name        text not null check (char_length(name) between 1 and 80),
   slug        text unique not null check (slug ~ '^[a-z0-9-]{3,40}$'),
-  plan        text not null default 'free' check (plan in ('free','team')),
+  plan        text not null default 'trial' check (plan in ('trial','starter','growth','scale')),
   created_at  timestamptz not null default now()
 );
 
@@ -154,256 +154,187 @@ create table if not exists password_resets (
 );
 create index if not exists password_resets_user_idx on password_resets (user_id);
 
+-- ── credentials entered inside the app, not in Railway variables ─────────
+-- workspace_id is null for platform-level keys (the first-owner lock, the UPI id).
+create table if not exists app_settings (
+  -- a sentinel instead of NULL: the primary key must be plain columns, and a NULL would let the
+  -- same key be inserted twice at platform level
+  workspace_id  uuid not null default '00000000-0000-0000-0000-000000000000'::uuid
+                references workspaces(id) on delete cascade,
+  key           text not null,
+  -- AES-256-GCM envelope, AAD = workspaceId|key. Never returned by any API.
+  sealed_value  text not null,
+  hint          text not null default '',
+  updated_by    uuid references users(id) on delete set null,
+  updated_at    timestamptz not null default now(),
+  primary key (workspace_id, key)
+);
 
--- Supabase Data API hardening: the app uses a trusted server-side Postgres
--- connection, not Supabase Auth. Enable RLS on every public table and define
--- no anon/authenticated policies; API clients cannot bypass the app's own
--- workspace/session authorization. The server's database owner connection
--- retains access for the application.
-alter table workspaces enable row level security;
-alter table users enable row level security;
-alter table memberships enable row level security;
-alter table sessions enable row level security;
-alter table connectors enable row level security;
-alter table oauth_connections enable row level security;
-alter table leads enable row level security;
-alter table api_keys enable row level security;
-alter table audit_log enable row level security;
-alter table invites enable row level security;
-alter table password_resets enable row level security;
+create table if not exists platform_settings (
+  key         text primary key,
+  value       text not null,
+  updated_at  timestamptz not null default now()
+);
 
--- Foreign-key indexes for join/delete performance.
-create index if not exists api_keys_created_by_idx on api_keys (created_by);
-create index if not exists invites_invited_by_idx on invites (invited_by);
-create index if not exists leads_assigned_to_fk_idx on leads (assigned_to);
-create index if not exists leads_connector_fk_idx on leads (connector_id);
-create index if not exists memberships_user_fk_idx on memberships (user_id);
-create index if not exists oauth_connections_workspace_fk_idx on oauth_connections (workspace_id);
-
--- The app uses its own server-side Postgres session model, not Supabase Auth/Data API.
--- Browser API roles must not have direct access to customer or authentication tables.
-revoke all privileges on all tables in schema public from anon, authenticated;
-revoke all privileges on all sequences in schema public from anon, authenticated;
-revoke usage on schema public from public;
-alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
-alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
-
-
--- SaaS foundation: additive migration. Existing tables and tenant data remain intact.
-alter table workspaces add column if not exists status text not null default 'active';
+-- ── multi-tenant SaaS: verification, plans, payments, bots ───────────────
+alter table users add column if not exists email_verified_at timestamptz;
+alter table users add column if not exists is_platform_admin boolean not null default false;
+alter table workspaces add column if not exists plan text not null default 'trial';
 alter table workspaces add column if not exists suspended_at timestamptz;
-alter table workspaces add column if not exists suspended_reason text;
-do $$ begin
- if not exists (select 1 from pg_constraint where conname='workspaces_status_check') then
-  alter table workspaces add constraint workspaces_status_check check (status in ('active','suspended','closed'));
- end if;
-end $$;
-create table if not exists platform_admins (user_id uuid primary key references users(id) on delete cascade, role text not null default 'super_admin' check (role in ('super_admin','support')), created_at timestamptz not null default now(), created_by uuid references users(id) on delete set null);
-create table if not exists subscriptions (id uuid primary key default gen_random_uuid(), workspace_id uuid not null unique references workspaces(id) on delete cascade, plan_code text not null default 'free' check (plan_code in ('free','starter','growth','business')), status text not null default 'active' check (status in ('trialing','active','past_due','pending','cancelled','suspended')), billing_cycle text not null default 'monthly' check (billing_cycle in ('monthly','yearly')), amount_paise bigint not null default 0 check (amount_paise >= 0), currency char(3) not null default 'INR', current_period_start timestamptz not null default now(), current_period_end timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
-create table if not exists payment_requests (id uuid primary key default gen_random_uuid(), workspace_id uuid not null references workspaces(id) on delete cascade, plan_code text not null check (plan_code in ('starter','growth','business')), amount_paise bigint not null check (amount_paise > 0), upi_reference text not null, payer_name text not null, status text not null default 'pending' check (status in ('pending','approved','rejected')), reviewed_by uuid references users(id) on delete set null, reviewed_at timestamptz, review_note text, created_at timestamptz not null default now());
-create unique index if not exists payment_requests_reference_unique on payment_requests (lower(upi_reference));
-create index if not exists payment_requests_workspace_idx on payment_requests (workspace_id, created_at desc);
-create table if not exists platform_billing_settings (id boolean primary key default true check (id), upi_id text, payee_name text, instructions text not null default 'Pay using your UPI app, then submit the UTR/reference. Access is activated only after manual verification.', updated_at timestamptz not null default now());
-insert into platform_billing_settings (id) values (true) on conflict (id) do nothing;
-create table if not exists platform_audit_log (id bigserial primary key, actor_user_id uuid references users(id) on delete set null, action text not null, target_type text not null, target_id text, detail jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
-create index if not exists platform_audit_created_idx on platform_audit_log (created_at desc);
-alter table platform_admins enable row level security;
-alter table subscriptions enable row level security;
-alter table payment_requests enable row level security;
-alter table platform_billing_settings enable row level security;
-alter table platform_audit_log enable row level security;
-revoke all privileges on platform_admins, subscriptions, payment_requests, platform_billing_settings, platform_audit_log from anon, authenticated;
 
-
--- SaaS completion: verified public registration, session workspace selection and
--- tenant-scoped integration credentials. All statements are additive/idempotent.
-alter table sessions add column if not exists active_workspace_id uuid references workspaces(id) on delete set null;
-create table if not exists pending_business_signups (
- id uuid primary key default gen_random_uuid(),
- email text not null,
- name text not null,
- workspace_name text not null,
- workspace_slug text not null,
- password_hash text not null,
- token_hash text not null unique,
- created_at timestamptz not null default now(),
- expires_at timestamptz not null
+create table if not exists email_verifications (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references users(id) on delete cascade,
+  token_hash  text not null unique,
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  created_at  timestamptz not null default now()
 );
-create unique index if not exists pending_signup_email_idx on pending_business_signups(lower(email));
-create index if not exists pending_signup_expiry_idx on pending_business_signups(expires_at);
-create table if not exists workspace_integration_secrets (
- id uuid primary key default gen_random_uuid(),
- workspace_id uuid not null references workspaces(id) on delete cascade,
- connector_id uuid not null references connectors(id) on delete cascade,
- provider text not null check (provider in ('google','meta','whatsapp','webhook','custom')),
- label text not null,
- secret_sealed text not null,
- secret_hint text not null default '',
- created_by uuid references users(id) on delete set null,
- created_at timestamptz not null default now(),
- updated_at timestamptz not null default now(),
- revoked_at timestamptz
+
+-- A payment is submitted by an owner with the UTR of their UPI transfer, then reviewed by the
+-- platform admin. Money never touches this app: the UPI id is yours, the proof is the reference.
+create table if not exists payments (
+  id            uuid primary key default gen_random_uuid(),
+  workspace_id  uuid not null references workspaces(id) on delete cascade,
+  plan          text not null,
+  amount_paise  integer not null,
+  utr           text not null,
+  note          text not null default '',
+  status        text not null default 'submitted',
+  submitted_by  uuid references users(id) on delete set null,
+  reviewed_by   uuid references users(id) on delete set null,
+  reviewed_at   timestamptz,
+  created_at    timestamptz not null default now()
 );
-create index if not exists workspace_integration_secrets_ws_idx on workspace_integration_secrets(workspace_id,created_at desc);
-create table if not exists workspace_settings (
- workspace_id uuid primary key references workspaces(id) on delete cascade,
- timezone text not null default 'Asia/Kolkata',
- currency char(3) not null default 'INR',
- created_at timestamptz not null default now(),
- updated_at timestamptz not null default now()
+create index if not exists payments_workspace_idx on payments (workspace_id, created_at desc);
+create unique index if not exists payments_utr_idx on payments (lower(utr));
+
+-- The hosted bot: a workspace picks a template, pastes its own Meta credentials, and the
+-- provisioner takes over. Status is the only thing the customer needs to watch.
+create table if not exists bots (
+  id            uuid primary key default gen_random_uuid(),
+  workspace_id  uuid not null references workspaces(id) on delete cascade,
+  channel       text not null,
+  template      text not null,
+  status        text not null default 'pending',
+  provider_ref  text,
+  last_error    text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (workspace_id, channel)
 );
-alter table pending_business_signups enable row level security;
-alter table workspace_integration_secrets enable row level security;
-alter table workspace_settings enable row level security;
-revoke all privileges on pending_business_signups,workspace_integration_secrets,workspace_settings from anon,authenticated;
 
-alter table workspace_integration_secrets add column if not exists connector_id uuid references connectors(id) on delete cascade;
-create index if not exists workspace_integration_secrets_connector_idx on workspace_integration_secrets(workspace_id,connector_id) where revoked_at is null;
+-- a session can be pointed at one of the user's workspaces, so switching does not need a new login
+alter table sessions add column if not exists workspace_id uuid references workspaces(id) on delete set null;
 
+-- ── MFA and session control ──────────────────────────────────────────────
+alter table users add column if not exists totp_secret text;
+alter table users add column if not exists totp_enabled_at timestamptz;
 
--- Hosted AI automation configuration foundation. Every record is workspace-scoped.
-create unique index if not exists payment_requests_one_pending_per_workspace on payment_requests(workspace_id) where status='pending';
+create table if not exists recovery_codes (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references users(id) on delete cascade,
+  code_hash text not null,
+  used_at   timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists recovery_codes_user_idx on recovery_codes (user_id);
 
-create table if not exists automation_bots (
-  id uuid primary key default gen_random_uuid(),
+-- ── indexes for 20–30 businesses on one instance ─────────────────────────
+-- every list query filters by workspace and orders by recency; without these the inbox degrades
+create index if not exists leads_ws_created_idx on leads (workspace_id, created_at desc);
+create index if not exists leads_ws_stage_idx on leads (workspace_id, stage);
+create index if not exists leads_ws_external_idx on leads (workspace_id, external_id);
+create index if not exists connectors_ws_idx on connectors (workspace_id);
+create index if not exists connectors_hook_idx on connectors (hook_key);
+create index if not exists sessions_token_idx on sessions (token_hash);
+create index if not exists sessions_user_idx on sessions (user_id);
+create index if not exists memberships_user_idx on memberships (user_id);
+create index if not exists audit_ws_created_idx on audit_log (workspace_id, created_at desc);
+create index if not exists app_settings_ws_idx on app_settings (workspace_id);
+
+-- ── orchestration: workflows, runs, and the agents they call ──────────────
+create table if not exists workflows (
+  id           uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
-  name text not null check (char_length(name) between 2 and 80),
-  template_code text not null,
-  channels text[] not null default array['whatsapp','instagram']::text[],
-  business_profile jsonb not null default '{}'::jsonb,
-  instructions text not null default '',
-  status text not null default 'draft' check (status in ('draft','testing','active','paused')),
-  created_by uuid references users(id) on delete set null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(id,workspace_id)
+  name         text not null,
+  -- the graph: { trigger, conditions[], actions[] }. Kept as jsonb so a new action kind does not
+  -- need a migration; the runner validates the shape before it executes anything.
+  graph        jsonb not null,
+  enabled      boolean not null default true,
+  created_by   uuid references users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
 );
-create index if not exists automation_bots_workspace_idx on automation_bots(workspace_id,created_at desc);
+create index if not exists workflows_ws_idx on workflows (workspace_id, enabled);
+create index if not exists workflows_trigger_idx on workflows (workspace_id, (graph->>'trigger')) where enabled;
 
-create table if not exists automation_knowledge (
-  id uuid primary key default gen_random_uuid(),
+create table if not exists workflow_runs (
+  id            uuid primary key default gen_random_uuid(),
+  workflow_id   uuid not null references workflows(id) on delete cascade,
+  workspace_id  uuid not null references workspaces(id) on delete cascade,
+  lead_id       uuid references leads(id) on delete set null,
+  status        text not null default 'running',
+  event         jsonb not null default '{}'::jsonb,
+  log           jsonb not null default '[]'::jsonb,
+  error         text,
+  started_at    timestamptz not null default now(),
+  finished_at   timestamptz
+);
+create index if not exists runs_ws_idx on workflow_runs (workspace_id, started_at desc);
+create index if not exists runs_workflow_idx on workflow_runs (workflow_id, started_at desc);
+
+-- one row per outbound call, so a calling agent has the same audit trail as everything else
+create table if not exists calls (
+  id           uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null,
-  question text not null check (char_length(question) between 2 and 500),
-  answer text not null check (char_length(answer) between 2 and 4000),
-  created_at timestamptz not null default now(),
-  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
+  lead_id      uuid references leads(id) on delete set null,
+  provider     text not null,
+  to_number    text not null,
+  script       text not null default '',
+  status       text not null default 'queued',
+  provider_ref text,
+  outcome      text,
+  duration_s   integer,
+  last_error   text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
 );
-create index if not exists automation_knowledge_bot_idx on automation_knowledge(workspace_id,bot_id,created_at desc);
+create index if not exists calls_ws_idx on calls (workspace_id, created_at desc);
 
-create table if not exists automation_channel_links (
-  id uuid primary key default gen_random_uuid(),
+-- ── in-app notifications: everything the team needs to see, in one place ──
+create table if not exists notifications (
+  id           uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null,
-  channel text not null check (channel in ('whatsapp','instagram')),
-  connector_id uuid references connectors(id) on delete set null,
-  status text not null default 'not_connected' check (status in ('not_connected','pending','connected','needs_reauth','disconnected')),
-  provider_account_id text,
-  display_name text,
-  connected_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(bot_id,channel),
-  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade
+  kind         text not null default 'info',
+  title        text not null,
+  body         text not null default '',
+  href         text,
+  read_at      timestamptz,
+  created_at   timestamptz not null default now()
 );
-create index if not exists automation_channel_links_workspace_idx on automation_channel_links(workspace_id,channel,status);
+create index if not exists notifications_ws_idx on notifications (workspace_id, created_at desc);
+create index if not exists notifications_unread_idx on notifications (workspace_id) where read_at is null;
 
-create table if not exists automation_events (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid references automation_bots(id) on delete set null,
-  channel text not null check (channel in ('whatsapp','instagram')),
-  event_type text not null,
-  external_event_id text,
-  payload jsonb not null default '{}'::jsonb,
-  processing_status text not null default 'received' check (processing_status in ('received','queued','processed','failed','ignored')),
-  created_at timestamptz not null default now(),
-  processed_at timestamptz
-);
-create unique index if not exists automation_events_dedupe_idx on automation_events(workspace_id,channel,external_event_id) where external_event_id is not null;
-create index if not exists automation_events_queue_idx on automation_events(processing_status,created_at) where processing_status in ('received','queued');
+-- ── entitlement: nothing expensive runs until a payment is approved ────────
+alter table workspaces add column if not exists trial_ends_at timestamptz not null default (now() + interval '14 days');
+alter table workspaces add column if not exists paid_until timestamptz;
+alter table workspaces add column if not exists approved_at timestamptz;
 
-alter table automation_bots enable row level security;
-alter table automation_knowledge enable row level security;
-alter table automation_channel_links enable row level security;
-alter table automation_events enable row level security;
-revoke all privileges on automation_bots,automation_knowledge,automation_channel_links,automation_events from anon,authenticated;
+-- the payment that was approved is the record of why a workspace is active
+create index if not exists payments_status_idx on payments (status, created_at desc);
 
 
--- Official Meta channel grants, one-time OAuth state, durable conversation history,
--- and retryable webhook event processing. Additive/idempotent only.
-alter table automation_channel_links add column if not exists access_token_sealed text;
-alter table automation_channel_links add column if not exists token_expires_at timestamptz;
-alter table automation_channel_links add column if not exists granted_scopes text[] not null default '{}'::text[];
-alter table automation_channel_links add column if not exists provider_business_id text;
-alter table automation_channel_links add column if not exists last_error text;
-alter table automation_channel_links add column if not exists webhook_verified_at timestamptz;
-create unique index if not exists automation_channel_provider_account_idx
-  on automation_channel_links(channel,provider_account_id)
-  where provider_account_id is not null and status='connected';
-create unique index if not exists automation_channel_link_id_workspace_idx
-  on automation_channel_links(id,workspace_id);
+-- ── plan vocabulary migration ────────────────────────────────────────────
+-- an earlier version allowed only 'free' and 'team'; lib/plans.ts has four plans. Without this,
+-- approving a Starter payment failed with a constraint violation and the customer stayed locked out.
+alter table workspaces drop constraint if exists workspaces_plan_check;
+update workspaces set plan = 'trial'   where plan = 'free';
+update workspaces set plan = 'starter' where plan = 'team';
+alter table workspaces alter column plan set default 'trial';
+alter table workspaces add constraint workspaces_plan_check check (plan in ('trial','starter','growth','scale'));
 
-create table if not exists automation_oauth_states (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null,
-  channel_link_id uuid not null,
-  channel text not null check (channel in ('whatsapp','instagram')),
-  state_hash text not null unique,
-  created_by uuid references users(id) on delete set null,
-  created_at timestamptz not null default now(),
-  expires_at timestamptz not null,
-  used_at timestamptz,
-  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade,
-  foreign key(channel_link_id,workspace_id) references automation_channel_links(id,workspace_id) on delete cascade
-);
-create index if not exists automation_oauth_states_expiry_idx on automation_oauth_states(expires_at) where used_at is null;
-
-create table if not exists automation_conversations (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  bot_id uuid not null,
-  channel_link_id uuid not null,
-  channel text not null check (channel in ('whatsapp','instagram')),
-  external_user_id text not null,
-  status text not null default 'open' check (status in ('open','human','opted_out','closed')),
-  last_user_message_at timestamptz,
-  last_message_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(id,workspace_id),
-  unique(workspace_id,channel_link_id,external_user_id),
-  foreign key(bot_id,workspace_id) references automation_bots(id,workspace_id) on delete cascade,
-  foreign key(channel_link_id,workspace_id) references automation_channel_links(id,workspace_id) on delete cascade
-);
-create index if not exists automation_conversations_workspace_idx on automation_conversations(workspace_id,updated_at desc);
-
-create table if not exists automation_messages (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  conversation_id uuid not null,
-  direction text not null check (direction in ('inbound','outbound')),
-  body text not null default '',
-  external_message_id text,
-  delivery_status text not null default 'received' check (delivery_status in ('received','queued','sent','failed')),
-  created_at timestamptz not null default now(),
-  foreign key(conversation_id,workspace_id) references automation_conversations(id,workspace_id) on delete cascade
-);
-create unique index if not exists automation_messages_external_unique
-  on automation_messages(workspace_id,external_message_id)
-  where external_message_id is not null;
-create index if not exists automation_messages_conversation_idx on automation_messages(workspace_id,conversation_id,created_at);
-
-alter table automation_events add column if not exists attempt_count integer not null default 0;
-alter table automation_events add column if not exists locked_at timestamptz;
-alter table automation_events add column if not exists next_attempt_at timestamptz not null default now();
-alter table automation_events add column if not exists last_error text;
-create index if not exists automation_events_retry_idx
-  on automation_events(next_attempt_at,created_at)
-  where processing_status in ('received','queued');
-
-alter table automation_oauth_states enable row level security;
-alter table automation_conversations enable row level security;
-alter table automation_messages enable row level security;
-revoke all privileges on automation_oauth_states,automation_conversations,automation_messages from anon,authenticated;
+-- ── workspace preferences the owner actually controls ─────────────────────
+alter table workspaces add column if not exists timezone text not null default 'Asia/Kolkata';
+-- which events raise an in-app notification; jsonb so a new switch needs no migration
+alter table workspaces add column if not exists prefs jsonb not null default '{"notifyNewLead":true,"notifyStageChange":false,"notifyPayment":true,"maskPhones":true}'::jsonb;

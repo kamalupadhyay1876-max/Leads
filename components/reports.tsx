@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useLive } from '@/lib/use-live'
+import { LiveStamp } from './live-stamp'
 import Link from 'next/link'
 import { PageHead } from './app-shell'
-import { useLiveRefresh } from './use-live-refresh'
 
 type Report = {
   totals: { leads: number; open: number; won: number; lost: number; winRate: number | null; openValue: number; avgWonValue: number }
@@ -18,29 +18,20 @@ type Report = {
 const money = (value: number) => `₹${value.toLocaleString('en-IN')}`
 
 export function Reports() {
-  const [data, setData] = useState<Report | null>(null)
-  const [error, setError] = useState('')
+  const live = useLive<Report>('/api/reports', { intervalMs: 20_000 })
+  const data = live.data
+  const error = live.error && !data ? 'Could not load the report. Retrying.' : ''
 
-  const load = useCallback(async () => {
-    const response = await fetch('/api/reports', { cache: 'no-store' })
-    if (response.status === 401) { window.location.href = '/login'; return }
-    const body = await response.json().catch(() => null)
-    if (!response.ok) throw new Error(body?.error?.message ?? 'Could not load the report.')
-    setData(body)
-    setError('')
-  }, [])
-  const { lastUpdated, syncError, refreshing } = useLiveRefresh(load, 30000)
-
-  if ((error || syncError) && !data) return <p role="alert" className="border border-line px-4 py-3 text-[13px] text-danger">{syncError || error}</p>
+  if (error) return <p className="rounded-xl border border-line px-4 py-3 text-[13px] text-danger">{error}</p>
   if (!data) return <p className="text-[13px] text-ink3">Loading…</p>
 
   const { totals, byStage, bySource, cycle, speed, idle, lostReasons } = data
 
   return (
     <div>
-      <PageHead title="Reports" blurb="Four numbers that change a decision this week: where leads stop, which source actually pays, how long a deal takes, and who has gone quiet." />
+      <PageHead title="Reports" blurb="Four numbers that change a decision this week: where leads stop, which source actually pays, how long a deal takes, and who has gone quiet."
+        right={<LiveStamp updatedAt={live.updatedAt} stale={live.stale} inFlight={live.inFlight} onRefresh={live.refresh} />} />
 
-      <p role="status" aria-live="polite" className="mt-3 text-[11px] text-ink3">{syncError || error || (refreshing ? 'Updating report…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Loading report data…')}</p>
       <section className="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { label: 'Leads', value: String(totals.leads) },
@@ -119,7 +110,7 @@ export function Reports() {
             <ul className="mt-2 divide-y divide-line2">
               {idle.map((row) => (
                 <li key={row.id} className="flex items-baseline justify-between gap-3 py-2">
-                  <Link href={`/workspace?leadId=${row.id}`} className="truncate text-[13px] text-ink hover:underline">{row.name}</Link>
+                  <Link href={`/app/leads/${row.id}`} className="truncate text-[13px] text-ink hover:underline">{row.name}</Link>
                   <span className="shrink-0 text-[12px] text-ink3">{row.stage} · {row.days}d</span>
                 </li>
               ))}

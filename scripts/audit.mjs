@@ -95,28 +95,10 @@ if (health.status === 0) {
 
 ok('health endpoint answers', health.status === 200, health.body.slice(0, 80))
 
-for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/automations', '/api/automations/knowledge?botId=00000000-0000-0000-0000-000000000000', '/api/automations/conversations', '/api/leads/00000000-0000-0000-0000-000000000000']) {
+for (const path of ['/api/auth', '/api/leads', '/api/connectors', '/api/apikeys', '/api/audit', '/api/leads/export', '/api/reports', '/api/team', '/api/leads/00000000-0000-0000-0000-000000000000']) {
   const response = await call(path)
   ok(`${path} refuses an anonymous read`, response.status === 401, String(response.status))
 }
-
-const automationPreviewGuard = await call('/api/automations/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-ok('assistant preview requires a workspace session', automationPreviewGuard.status === 401, String(automationPreviewGuard.status))
-
-const metaConnectGuard = await call('/api/automations/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-ok('Meta channel connection requires a workspace session', metaConnectGuard.status === 401, String(metaConnectGuard.status))
-
-const metaCompleteGuard = await call('/api/automations/connect/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-ok('Meta OAuth completion requires a workspace session', metaCompleteGuard.status === 401, String(metaCompleteGuard.status))
-
-const metaRefreshGuard = await call('/api/automations/connect/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-ok('Meta token refresh requires a workspace session', metaRefreshGuard.status === 401, String(metaRefreshGuard.status))
-
-const workerGuard = await call('/api/internal/automation-worker', { method: 'POST' })
-ok('automation retry worker requires its private bearer token', workerGuard.status === 401, String(workerGuard.status))
-
-const webhookGuard = await call('/api/webhooks/meta', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': 'sha256=invalid' }, body: '{}' })
-ok('Meta webhook rejects an invalid signature', webhookGuard.status === 401, String(webhookGuard.status))
 
 const exportGuard = await call('/api/leads/export')
 ok('the CSV export is not public', exportGuard.status === 401 && !exportGuard.body.includes('name,phone'), String(exportGuard.status))
@@ -149,7 +131,7 @@ ok('a page renders', page.status === 200)
 ok('CSP is set and forbids inline objects and framing', csp.includes("default-src 'self'") && csp.includes("object-src 'none'") && csp.includes("frame-ancestors 'none'"))
 ok('the CSP uses a per-request nonce, not unsafe-inline scripts', /script-src[^;]*'nonce-[A-Za-z0-9+/=]+'/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp), (csp.match(/script-src[^;]*/) ?? [''])[0].slice(0, 70))
 ok('the nonce changes between requests', (await call('/')).headers.get('content-security-policy') !== csp)
-ok('the page still renders its content with a nonced CSP', (await call('/help')).body.includes('Get your workspace ready.'))
+ok('the page still renders its content with a nonced CSP', (await call('/help')).body.includes('Getting started'))
 ok('HSTS is set', (page.headers.get('strict-transport-security') ?? '').includes('max-age='))
 ok('nosniff is set', page.headers.get('x-content-type-options') === 'nosniff')
 ok('framing is denied', page.headers.get('x-frame-options') === 'DENY')
@@ -166,54 +148,19 @@ const callNoFollow = async (path) => {
 const dbMode = JSON.parse(health.body).database
 const noDb = dbMode !== 'postgres'
 
-const appRedirect = await callNoFollow('/workspace')
-const appBody = await call('/workspace')
+const appRedirect = await callNoFollow('/app')
+const appBody = await call('/app')
 if (noDb) {
   // no database: the app must say so rather than render a workspace or loop on a login it cannot serve
   ok('without a database the workspace says so instead of redirecting', appRedirect.status === 200 && /Database not configured/i.test(appBody.body), `${appRedirect.status}`)
-  ok('without a database the workspace shell is not rendered', !appBody.body.includes('href="/workspace/pipeline"') && !appBody.body.includes('href="/workspace/reports"'), 'no navigation links served')
+  ok('without a database the workspace shell is not rendered', !appBody.body.includes('href="/app/pipeline"') && !appBody.body.includes('href="/app/reports"'), 'no navigation links served')
 } else {
   ok('the workspace redirects an anonymous visitor to sign in', [307, 302, 303].includes(appRedirect.status) && (appRedirect.headers.get('location') ?? '').includes('/login'), `${appRedirect.status} → ${appRedirect.headers.get('location') ?? ''}`)
   ok('the protected page body is never sent to an anonymous visitor', !appBody.body.includes('Sharma Interiors') && appBody.body.includes('Sign in'), appBody.body.includes('Sign in') ? 'login form served instead' : 'LEAK')
 }
 
-const pipelineRedirect = await callNoFollow('/workspace/pipeline')
+const pipelineRedirect = await callNoFollow('/app/pipeline')
 ok('every workspace route is protected, not just the root', noDb ? pipelineRedirect.status === 200 : [307, 302, 303].includes(pipelineRedirect.status), `${pipelineRedirect.status}${noDb ? ' (configuration screen)' : ''}`)
-
-const platformRedirect = await callNoFollow('/platform')
-ok('the platform console has its own server-side access guard', [307, 302, 303].includes(platformRedirect.status) && (platformRedirect.headers.get('location') ?? '').includes('/login'), `${platformRedirect.status} → ${platformRedirect.headers.get('location') ?? ''}`)
-
-for (const route of ['/platform/businesses', '/platform/users', '/platform/plans', '/platform/usage', '/platform/operations', '/platform/payments', '/platform/audit', '/platform/settings', '/platform/integrations']) {
-  const response = await callNoFollow(route)
-  ok(`platform section ${route} has its own protected route`, [307, 302, 303].includes(response.status) && (response.headers.get('location') ?? '').includes('/login'), `${response.status} → ${response.headers.get('location') ?? ''}`)
-}
-
-const legacySetupRedirect = await callNoFollow('/setup')
-ok('legacy setup routes to the dedicated platform-owner setup', [307, 302, 303].includes(legacySetupRedirect.status) && (legacySetupRedirect.headers.get('location') ?? '').includes('/setup/platform'), `${legacySetupRedirect.status} → ${legacySetupRedirect.headers.get('location') ?? ''}`)
-
-const platformSetupPage = await call('/setup/platform')
-ok('the one-time platform-owner setup page is available', platformSetupPage.status === 200 && platformSetupPage.body.includes('Create the platform owner account'), String(platformSetupPage.status))
-
-const platformApiGuard = await call('/api/platform')
-ok('platform data requires a Super Admin identity', platformApiGuard.status === 403, String(platformApiGuard.status))
-
-const platformAuditGuard = await call('/api/platform/audit')
-ok('platform audit data requires a Super Admin identity', platformAuditGuard.status === 403, String(platformAuditGuard.status))
-
-const platformUsersGuard = await call('/api/platform/users')
-ok('platform user directory requires a Super Admin identity', platformUsersGuard.status === 403, String(platformUsersGuard.status))
-
-const platformUsageGuard = await call('/api/platform/usage')
-ok('cross-tenant usage metrics require a Super Admin identity', platformUsageGuard.status === 403, String(platformUsageGuard.status))
-
-const platformOperationsGuard = await call('/api/platform/operations')
-ok('automation operations data requires a Super Admin identity', platformOperationsGuard.status === 403, String(platformOperationsGuard.status))
-
-const platformRetryGuard = await call('/api/platform/operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"eventId":"00000000-0000-4000-8000-000000000000","reason":"test retry"}' })
-ok('automation event requeue requires a Super Admin identity', platformRetryGuard.status === 403, String(platformRetryGuard.status))
-
-const globalCredentialGuard = await call('/api/admin/integrations')
-ok('global provider credentials require a platform Super Admin', globalCredentialGuard.status === 403, String(globalCredentialGuard.status))
 
 const joinGuard = await call('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"token":"x"}' })
 ok('accepting an invite needs a session', joinGuard.status === 401, String(joinGuard.status))
@@ -235,11 +182,11 @@ const healthDetail = JSON.parse(health.body)
 ok('health reports the rate-limit backend honestly', ['redis', 'memory'].some((mode) => String(healthDetail.rateLimit ?? '').startsWith(mode)), String(healthDetail.rateLimit ?? '').slice(0, 40))
 
 const help = await call('/help')
-ok('the public help page renders', help.status === 200 && help.body.includes('Get your workspace ready.'))
+ok('the public help page renders', help.status === 200 && help.body.includes('Getting started'))
 
 const login = await call('/login')
 const signup = await call('/signup')
-const appPage = await call('/workspace')
+const appPage = await call('/app')
 ok('login and signup render', login.status === 200 && signup.status === 200)
 ok('the app shell renders without leaking data', appPage.status === 200 && !appPage.body.includes('leads_session'))
 

@@ -1,35 +1,32 @@
-import { hasDb, one } from '@/lib/db'
-import { getAppSecret } from '@/lib/app-secrets'
+import { hasDb, one, pool } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   let database = 'not configured'
-  let dbError: string | undefined
   if (hasDb()) {
     try {
       const row = await one<{ ok: number }>('select 1 as ok')
       database = row?.ok === 1 ? 'postgres' : 'postgres (unreachable)'
-    } catch (e) {
+    } catch {
       database = 'postgres (unreachable)'
-      dbError = e instanceof Error ? (e as Error & { code?: string }).code ?? e.message.slice(0, 120) : 'unknown'
     }
   }
-  const [google, meta, whatsapp, redisUrl, redisToken, resend] = await Promise.all([
-    getAppSecret('GOOGLE_CLIENT_ID'), getAppSecret('META_APP_ID'), getAppSecret('WHATSAPP_VERIFY_TOKEN'),
-    getAppSecret('REDIS_URL'), getAppSecret('REDIS_TOKEN'), getAppSecret('RESEND_API_KEY'),
-  ])
   return Response.json({
     ok: database === 'postgres',
     app: 'leads',
     database,
-    ...(dbError ? { databaseError: dbError } : {}),
     encryption: process.env.ENCRYPTION_KEY ? 'configured' : 'missing',
-    google: google || process.env.GOOGLE_CLIENT_ID ? 'configured' : 'not set',
-    meta: meta || process.env.META_APP_ID ? 'configured' : 'not set',
-    whatsapp: whatsapp || process.env.WHATSAPP_VERIFY_TOKEN ? 'configured' : 'not set',
-    rateLimit: (redisUrl && redisToken) || (process.env.REDIS_URL && process.env.REDIS_TOKEN) ? 'redis' : 'memory (per process)',
-    mail: resend || process.env.RESEND_API_KEY || process.env.MAIL_WEBHOOK_URL ? 'configured' : 'not set (password reset links are returned to the operator)',
+    google: process.env.GOOGLE_CLIENT_ID ? 'configured' : 'not set',
+    meta: process.env.META_APP_ID ? 'configured' : 'not set',
+    whatsapp: process.env.WHATSAPP_VERIFY_TOKEN ? 'configured' : 'not set',
+    rateLimit: process.env.REDIS_URL ? 'redis' : 'memory (per process — single instance only)',
+    // capacity, for the operator rather than the customer
+    ...(hasDb() ? { poolStats: (() => { try { const p = pool(); return { total: p.totalCount, idle: p.idleCount, waiting: p.waitingCount } } catch { return null } })() } : {}),
+    storage: process.env.DATA_DIR ? 'bundled Postgres (data in ' + process.env.DATA_DIR + ')' : 'external DATABASE_URL',
+    // least privilege: a web app should not be connected as a superuser
+    ...(hasDb() ? { databaseRole: await one<{ rolsuper: boolean }>(`select rolsuper from pg_roles where rolname = current_user`).then((row) => row?.rolsuper ? 'superuser — create a limited role' : 'limited').catch(() => 'unknown') } : {}),
+    mail: process.env.RESEND_API_KEY || process.env.MAIL_WEBHOOK_URL ? 'configured' : 'not set (password reset links are returned to the operator)',
     time: new Date().toISOString(),
   })
 }

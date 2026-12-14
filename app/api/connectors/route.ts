@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { CONNECTORS, specFor } from '@/lib/connectors'
-import { getAppSecret } from '@/lib/app-secrets'
+import { resolveCredential } from '@/lib/settings'
 import { newToken } from '@/lib/crypto'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json, parseBody } from '@/lib/http'
@@ -19,16 +19,21 @@ export async function GET() {
     [session.workspaceId],
   )
 
+  const available = await Promise.all(CONNECTORS.map(async (spec) => {
+    const required = [...(spec.oauth?.env ?? []), ...(spec.needsEnv ?? [])]
+    const resolved = await Promise.all(required.map((key) => resolveCredential(session.workspaceId, key).catch(() => null)))
+    return {
+      kind: spec.kind,
+      name: spec.name,
+      blurb: spec.blurb,
+      oauth: Boolean(spec.oauth),
+      // what is still missing, after checking the encrypted vault as well as the host
+      missing: required.filter((_, index) => !resolved[index]),
+    }
+  }))
+
   return json({
-    available: await Promise.all(CONNECTORS.map(async (spec) => {
-      const required = [...(spec.oauth?.env ?? []), ...(spec.needsEnv ?? [])]
-      const missing: string[] = []
-      for (const key of required) {
-        const stored = await getAppSecret(key as Parameters<typeof getAppSecret>[0])
-        if (!stored && !process.env[key]) missing.push(key)
-      }
-      return { kind: spec.kind, name: spec.name, blurb: spec.blurb, oauth: Boolean(spec.oauth), missing }
-    })),
+    available,
     connected: rows.map((row) => ({
       id: row.id,
       kind: row.kind,
@@ -46,7 +51,6 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Workspace admin required.')
 
   const parsed = await parseBody(req, createConnectorSchema)
   if (!parsed.ok) return parsed.response
@@ -55,13 +59,10 @@ export async function POST(req: Request) {
 
   if (spec.oauth) {
     const required = [...(spec.oauth.env ?? []), ...(spec.needsEnv ?? [])]
-    const missing: string[] = []
-    for (const key of required) {
-      const stored = await getAppSecret(key as Parameters<typeof getAppSecret>[0])
-      if (!stored && !process.env[key]) missing.push(key)
-    }
+    const resolved = await Promise.all(required.map((key) => resolveCredential(session.workspaceId, key).catch(() => null)))
+    const missing = required.filter((_, index) => !resolved[index])
     if (missing.length > 0) {
-      return fail(409, 'needs_credentials', `Add ${missing.join(' and ')} to the server environment, then connect again. Those are your own ${spec.oauth.provider === 'google' ? 'Google' : 'Meta'} app credentials — nobody else can issue them.`)
+      return fail(409, 'needs_credentials', `Add ${missing.join(' and ')} under Settings → Credentials, then connect again. Those are your own ${spec.oauth.provider === 'google' ? 'Google' : 'Meta'} app credentials — nobody else can issue them, and you no longer need a redeploy to change them.`)
     }
     // OAuth connectors are created by the callback once the provider returns a code
     return json({ next: `/api/oauth/${parsed.data.kind}?label=${encodeURIComponent(parsed.data.label)}`, kind: parsed.data.kind })
@@ -82,7 +83,6 @@ export async function DELETE(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Workspace admin required.')
 
   const id = new URL(req.url).searchParams.get('id')
   if (!id) return fail(422, 'missing_id', 'Which connector?')

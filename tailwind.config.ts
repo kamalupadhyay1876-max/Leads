@@ -5,18 +5,17 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: '#F5F2EC',
+        // `canvas` is the name used across the components; keep it as the same colour as paper
+        canvas: '#F7F5F0',
+        paper: '#FBFAF7',
         surface: '#FFFFFF',
-        surface2: '#F8F5EF',
-        ink: '#201E19',
-        ink2: '#625D53',
-        ink3: '#91897D',
-        line: '#E8E1D5',
-        line2: '#F1ECE3',
-        'line-strong': '#D8CFBF',
-        accent: '#806A43',
-        'accent-hover': '#665333',
-        accentSoft: '#F0EADE',
+        ink: '#14161A',
+        ink2: '#4A4F57',
+        ink3: '#7C828B',
+        line: '#E3E1DB',
+        line2: '#EFEDE7',
+        accent: '#1B4D3E',
+        accentSoft: '#EAF1ED',
         danger: '#8A2F2F',
         warn: '#8A6A1F',
       },

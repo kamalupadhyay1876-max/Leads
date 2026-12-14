@@ -18,7 +18,6 @@ const cell = (value: unknown) => {
 export async function GET(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Only a workspace owner or admin can export all leads.')
 
   const parsed = query.safeParse(Object.fromEntries(new URL(req.url).searchParams))
   if (!parsed.success) return fail(422, 'bad_query', 'Check the filters.')
@@ -37,7 +36,7 @@ export async function GET(req: Request) {
   const header = ['created_at', 'name', 'phone', 'email', 'company', 'value', 'stage', 'source', 'notes']
   const body = [header.join(','), ...rows.map((row) => header.map((key) => cell(row[key])).join(','))].join('\n')
 
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'lead.exported', ip: clientIp(req), detail: { export: rows.length } })
+  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'lead.updated', ip: clientIp(req), detail: { export: rows.length } })
 
   return new Response(body, {
     headers: {

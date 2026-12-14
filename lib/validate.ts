@@ -6,7 +6,6 @@ export const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,40}$/, '
 
 export const signupSchema = z.object({
   action: z.literal('signup'),
-  setupCode: z.string().min(32, 'Private setup code required').max(200),
   name: z.string().trim().min(1, 'Your name').max(80),
   email,
   password,
@@ -14,7 +13,14 @@ export const signupSchema = z.object({
   slug,
 })
 
-export const loginSchema = z.object({ action: z.literal('login'), email, password: z.string().min(1).max(200) })
+export const loginSchema = z.object({
+  action: z.literal('login'),
+  email,
+  password: z.string().min(1).max(200),
+  // only present when the account has a second factor
+  code: z.string().trim().max(10).optional(),
+  recoveryCode: z.string().trim().max(20).optional(),
+})
 export const logoutSchema = z.object({ action: z.literal('logout') })
 export const authSchema = z.discriminatedUnion('action', [signupSchema, loginSchema, logoutSchema])
 

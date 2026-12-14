@@ -14,7 +14,6 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Workspace admin required.')
 
   const body = (await req.json().catch(() => ({}))) as { id?: string }
   if (!body.id) return fail(422, 'missing_id', 'Which connector?')

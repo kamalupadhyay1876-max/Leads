@@ -1,5 +1,4 @@
 import { cookies } from 'next/headers'
-import { getAppSecret } from '@/lib/app-secrets'
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { authorizeUrlFor, specFor, type ConnectorKind } from '@/lib/connectors'
@@ -26,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
 
   /* ── step 1: start. Mint a state, keep it in an httpOnly cookie, redirect. ── */
   if (!code) {
-    const clientId = spec.oauth.provider === 'google' ? (await getAppSecret('GOOGLE_CLIENT_ID') ?? process.env.GOOGLE_CLIENT_ID) : (await getAppSecret('META_APP_ID') ?? process.env.META_APP_ID)
+    const clientId = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
     if (!clientId) return fail(409, 'needs_credentials', `${spec.oauth.env.join(' and ')} are not set on the server.`)
 
     const nonce = newToken()
@@ -44,7 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   if (cookieProvider !== provider || !cookieNonce || cookieNonce !== state) return fail(403, 'bad_state', 'That sign-in link expired or was tampered with. Start again.')
 
   const clientId = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
-  const clientSecret = spec.oauth.provider === 'google' ? (await getAppSecret('GOOGLE_CLIENT_SECRET') ?? process.env.GOOGLE_CLIENT_SECRET) : (await getAppSecret('META_APP_SECRET') ?? process.env.META_APP_SECRET)
+  const clientSecret = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.META_APP_SECRET
   if (!clientId || !clientSecret) return fail(409, 'needs_credentials', 'Provider credentials are missing.')
 
   const tokenUrl = new URL(spec.oauth.tokenUrl)

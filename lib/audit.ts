@@ -4,8 +4,15 @@ export type AuditAction =
   | 'auth.signup' | 'auth.login' | 'auth.login_failed' | 'auth.logout'
   | 'connector.created' | 'connector.revoked' | 'connector.secret_rotated'
   | 'oauth.connected' | 'oauth.revoked' | 'oauth.token_used'
-  | 'lead.created' | 'lead.updated' | 'lead.deleted' | 'lead.exported'
+  | 'lead.created' | 'lead.updated' | 'lead.deleted'
   | 'apikey.created' | 'apikey.revoked'
+  | 'auth.email_verified' | 'workspace.switched'
+  | 'payment.submitted' | 'payment.approved' | 'payment.rejected'
+  | 'platform.suspended' | 'platform.restored'
+  | 'bot.provisioned' | 'platform.bootstrapped'
+  | 'mfa.enabled' | 'mfa.disabled' | 'mfa.failed' | 'session.revoked'
+  | 'workflow.created' | 'workflow.updated' | 'workflow.deleted' | 'call.placed'
+  | 'workspace.updated'
 
 /** Every security-relevant action lands here. If it is not in the log, it did not happen. */
 export async function audit(input: {

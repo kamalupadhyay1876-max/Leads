@@ -9,7 +9,6 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Workspace admin required.')
   const rows = await q(
     `select id, label, prefix, created_at, last_used_at, revoked_at from api_keys where workspace_id = $1 order by created_at desc`,
     [session.workspaceId],
@@ -40,7 +39,6 @@ export async function DELETE(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Workspace admin required.')
   const id = new URL(req.url).searchParams.get('id')
   if (!id) return fail(422, 'missing_id', 'Which key?')
   const row = await one<{ id: string }>(

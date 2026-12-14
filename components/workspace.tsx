@@ -1,9 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { LiveStamp } from './live-stamp'
 import { useRouter } from 'next/navigation'
-import { WorkspaceIntegrationSecrets } from '@/components/workspace-integration-secrets'
-import { PageHead } from '@/components/app-shell'
+import { maskPhone } from '@/lib/privacy'
+import { Credentials } from './credentials'
+import { WorkspaceSettings } from './workspace-settings'
 
 type Lead = { id: string; source: string; name: string; phone: string | null; email: string | null; company: string | null; value: number; stage: string; notes: string; created_at: string }
 type Available = { kind: string; name: string; blurb: string; oauth: boolean; missing: string[] }
@@ -31,6 +33,9 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
   const [draft, setDraft] = useState({ name: '', phone: '', email: '', value: '', notes: '' })
   const [csv, setCsv] = useState('')
   const [busy, setBusy] = useState(false)
+  const [maskPhones, setMaskPhones] = useState(true)
+  const [liveAt, setLiveAt] = useState<number | null>(null)
+  const [stale, setStale] = useState(false)
   const [open, setOpen] = useState<Lead | null>(null)
   const [offset, setOffset] = useState(0)
   const [total, setTotal] = useState(0)
@@ -51,15 +56,14 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
     params.set('offset', String(offset))
     const data = await api(`/api/leads?${params.toString()}`)
     if (data) {
-      setLeads((current) => {
-        const incoming = (data.items ?? []) as Lead[]
-        if (offset === 0) return incoming
-        const merged = new Map(current.map((lead) => [lead.id, lead]))
-        for (const lead of incoming) merged.set(lead.id, lead)
-        return Array.from(merged.values())
-      })
+      setLeads((current) => (offset === 0 ? data.items ?? [] : [...current, ...(data.items ?? [])]))
       setCounts(data.counts ?? {})
       setTotal(data.total ?? 0)
+      setLiveAt(Date.now())
+      setStale(false)
+    } else {
+      // keep the rows on screen and say they may be out of date
+      setStale(true)
     }
   }, [api, filter, search, offset])
 
@@ -77,27 +81,34 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
   useEffect(() => {
     api('/api/auth').then((data) => { if (data) setMe(data) })
   }, [api])
-  useEffect(() => {
-    const leadId = new URLSearchParams(window.location.search).get('leadId')
-    if (!leadId) return
-    api(`/api/leads?id=${encodeURIComponent(leadId)}&limit=1`).then((data) => {
-      const lead = data?.items?.[0] as Lead | undefined
-      if (lead) setOpen(lead)
-    })
-  }, [api])
   useEffect(() => { setOffset(0) }, [filter, search])
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') void loadLeads() }
-    const timer = window.setInterval(refresh, 20000)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
-  }, [loadLeads])
   useEffect(() => { loadLeads() }, [loadLeads])
+  useEffect(() => { loadConnectors(); loadKeys() }, [loadConnectors, loadKeys])
+
+  // the preference the owner set in Settings: if they turned masking off, the list shows the number
   useEffect(() => {
-    loadConnectors()
-    if (me && me.user.role !== 'member') loadKeys()
-  }, [loadConnectors, loadKeys, me])
+    fetch('/api/workspace', { cache: 'no-store' })
+      .then((response) => response.json().catch(() => null))
+      .then((body) => { if (typeof body?.workspace?.prefs?.maskPhones === 'boolean') setMaskPhones(body.workspace.prefs.maskPhones) })
+      .catch(() => undefined)
+  }, [])
+
+  // keep the inbox current: poll while visible, revalidate on focus, pause when hidden
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === 'visible') { void loadLeads(); void loadConnectors() }
+    }, 12_000)
+    const wake = () => { if (document.visibilityState === 'visible') { void loadLeads(); void loadConnectors() } }
+    window.addEventListener('focus', wake)
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    return () => {
+      window.clearInterval(tick)
+      window.removeEventListener('focus', wake)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+    }
+  }, [loadLeads, loadConnectors])
 
   const move = async (id: string, stage: string) => {
     await api('/api/leads', { method: 'PATCH', body: JSON.stringify({ id, stage }) })
@@ -179,9 +190,6 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
 
   return (
     <div>
-      {tab === 'inbox' && <PageHead title="Inbox" blurb="Every new enquiry in one place. Review the details, update its stage and keep the next action clear." right={<span className="text-xs tabular text-ink3">{total.toLocaleString('en-IN')} leads</span>} />}
-      {tab === 'connectors' && <PageHead title="Integrations" blurb="Connect the sources your business uses. Each connection and credential stays inside this workspace." />}
-      {tab === 'settings' && <PageHead title="Workspace settings" blurb="Manage workspace API access, sign-in sessions and activity history." />}
       {notice && <p className="mt-4 rounded-xl bg-accentSoft px-4 py-3 text-[13px] text-ink2">{notice}</p>}
 
       {tab === 'inbox' && (
@@ -196,11 +204,8 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
               </button>
             ))}
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, email or phone"
-              className="ml-auto w-64 rounded-xl border border-line bg-surface px-3 py-1.5 text-[13px] outline-none focus:border-accent" />
-            {me?.user.role !== 'member' && <button type="button" onClick={exportCsv} disabled={total === 0}
-              className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-ink disabled:cursor-not-allowed disabled:opacity-40">
-              Export CSV
-            </button>}
+              className="ml-auto w-56 rounded-xl border border-line bg-surface px-3 py-1.5 text-[13px] outline-none focus:border-accent" />
+            <LiveStamp updatedAt={liveAt} stale={stale} inFlight={busy} onRefresh={() => { void loadLeads(); void loadConnectors() }} />
           </div>
 
           <div className="mt-4 space-y-2 sm:hidden">
@@ -212,7 +217,9 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
                   <span className="shrink-0 text-[13px] tabular text-ink2">{lead.value ? `₹${lead.value.toLocaleString('en-IN')}` : '—'}</span>
                 </div>
                 <div className="mt-1 flex items-baseline justify-between gap-3">
-                  <span className="truncate text-[13px] text-ink3">{lead.phone || lead.email || '—'}</span>
+                  <span className="truncate text-[13px] text-ink3">
+                    {maskPhones ? (maskPhone(lead.phone) || maskPhone(lead.email) || '—') : (lead.phone || lead.email || '—')}
+                  </span>
                   <span className={`shrink-0 text-[12px] capitalize ${stageColour[lead.stage] ?? ''}`}>{lead.stage}</span>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
@@ -254,8 +261,8 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
                       {lead.company && <p className="text-[12px] text-ink3">{lead.company}</p>}
                     </td>
                     <td className="py-3 pr-4 text-[13px] text-ink2">
-                      <p>{lead.phone || '—'}</p>
-                      <p className="text-ink3">{lead.email || ''}</p>
+                      <p>{maskPhones ? (maskPhone(lead.phone) || '—') : (lead.phone || '—')}</p>
+                      <p className="text-ink3">{maskPhones ? maskPhone(lead.email) : (lead.email || '')}</p>
                     </td>
                     <td className="py-3 pr-4"><span className="rounded-md bg-line2 px-2 py-0.5 text-[12px] text-ink2">{lead.source}</span></td>
                     <td className="py-3 pr-4 tabular text-ink2">{lead.value ? `₹${lead.value.toLocaleString('en-IN')}` : '—'}</td>
@@ -285,13 +292,13 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
               <button type="submit" disabled={busy} className="mt-3 rounded-xl bg-accent px-4 py-2 text-[14px] text-white disabled:opacity-50">Add lead</button>
             </form>
 
-            {me?.user.role !== 'member' && <div>
+            <div>
               <p className="text-[15px] font-medium">Import a CSV</p>
               <p className="mt-1 text-[13px] text-ink2">Header row, then one lead per line. Name, phone, email and value are matched automatically.</p>
               <textarea value={csv} onChange={(event) => setCsv(event.target.value)} rows={5} placeholder={'name,phone,email,value\nRavi Sharma,+919812345678,ravi@example.com,45000'}
                 className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-[12px] outline-none focus:border-accent" />
               <button type="button" onClick={importCsv} disabled={busy} className="mt-3 rounded-xl border border-line px-4 py-2 text-[14px] text-ink disabled:opacity-50">Import</button>
-            </div>}
+            </div>
           </div>
         </section>
       )}
@@ -348,7 +355,13 @@ export function Workspace({ initialTab = 'inbox' }: { initialTab?: 'inbox' | 'co
               ))}
             </ul>
           )}
-          <WorkspaceIntegrationSecrets connectors={connected.map(({id,kind,label})=>({id,kind,label}))} />
+        </section>
+      )}
+
+      {tab === 'settings' && (
+        <section className="mt-6 space-y-8">
+          <WorkspaceSettings />
+          <Credentials />
         </section>
       )}
 

@@ -18,7 +18,7 @@ What is done, what you must do, and what is deliberately not here.
 | Legal | `/privacy` and `/terms`, written to match what the code actually does |
 | Sessions UI | "Sign out everywhere" in settings |
 | Deploy | `railway.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml` (Postgres + app, one command) |
-| Audit | `npm run audit` — cryptographic checks always; HTTP checks when a server is available |
+| Audit | `npm run audit` — 45 checks, exits non-zero on any failure |
 
 ## What you must do before the first client
 
@@ -45,7 +45,7 @@ curl -s https://your-app/api/health | jq
 #   rateLimit: "redis", mail: "configured"
 
 npm run audit https://your-app
-#   FAILED=0 (all checks passed)
+#   45 checks, FAILED=0
 ```
 
 Then sign up, add three leads by hand, open `/app/pipeline`, move one forward, mark one lost and give a reason, and check `/app/reports` shows a win rate.

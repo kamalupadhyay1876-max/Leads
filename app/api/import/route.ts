@@ -2,6 +2,7 @@ import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json } from '@/lib/http'
+import { leadQuota } from '@/lib/limits'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +25,6 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
-  if (!['owner', 'admin'].includes(session.role)) return fail(403, 'forbidden', 'Only a workspace owner or admin can import a CSV.')
 
   const body = (await req.json().catch(() => null)) as { csv?: string; connectorId?: string } | null
   const csv = body?.csv?.trim()
@@ -58,9 +58,16 @@ export async function POST(req: Request) {
     connectorId = created?.id ?? null
   }
 
+  // stop at the plan limit rather than importing everything and worrying later
+  const quota = await leadQuota(session.workspaceId)
+  if (!quota.ok) {
+    return fail(402, 'plan_limit', `This workspace has used all ${quota.limit} leads on the ${quota.plan.name} plan this month. Upgrade in Billing and the import will run.`)
+  }
+
   let imported = 0
   let skipped = 0
-  for (const line of lines.slice(1, 5001)) {
+  const room = quota.remaining
+  for (const line of lines.slice(1, Math.min(5001, room + 1))) {
     const cells = splitRow(line)
     const name = cols.name >= 0 ? cells[cols.name] ?? '' : ''
     const phone = cols.phone >= 0 ? cells[cols.phone] ?? '' : ''

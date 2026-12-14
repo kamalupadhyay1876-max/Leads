@@ -8,21 +8,18 @@
  *
  * SMTP is deliberately not supported here: it would need a dependency I cannot test in this build.
  */
-import { getAppSecret } from '@/lib/app-secrets'
-
 export type Mail = { to: string; subject: string; text: string }
 
-export const canSend = async () => Boolean((await getAppSecret('RESEND_API_KEY')) || process.env.RESEND_API_KEY || process.env.MAIL_WEBHOOK_URL)
+export const canSend = () => Boolean(process.env.RESEND_API_KEY || process.env.MAIL_WEBHOOK_URL)
 
 export async function sendMail(mail: Mail): Promise<{ ok: boolean; via: string; error?: string }> {
-  const apiKey = await getAppSecret('RESEND_API_KEY') ?? process.env.RESEND_API_KEY
-  const from = await getAppSecret('MAIL_FROM') ?? process.env.MAIL_FROM ?? 'LEads <no-reply@localhost>'
+  const from = process.env.MAIL_FROM ?? 'LEads <no-reply@localhost>'
 
-  if (apiKey) {
+  if (process.env.RESEND_API_KEY) {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text }),
       })
       if (!response.ok) return { ok: false, via: 'resend', error: (await response.text()).slice(0, 200) }

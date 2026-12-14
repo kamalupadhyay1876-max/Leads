@@ -42,31 +42,26 @@ The one cross-tenant risk in a token product is a ciphertext moved between rows.
 - Every body is parsed with Zod; failures return 422 with per-field messages and never reach SQL.
 - All SQL is parameterised. No user input is interpolated anywhere in `lib/` or `app/api/`.
 
-## Headers (set on every response in `next.config.mjs` and `middleware.ts`)
+## Headers (set on every response in `next.config.mjs`)
 
 Strict-Transport-Security (2 years, preload), X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy (camera/mic/geo off), Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy, Content-Security-Policy with `object-src 'none'` and `frame-ancestors 'none'`, X-Powered-By removed.
 
-## Content Security Policy
+## The known weakness
 
-`middleware.ts` generates a fresh nonce for each request and sends a nonce-based CSP with
-`strict-dynamic`. Production `script-src` does not allow `unsafe-inline`; development additionally
-allows `unsafe-eval` for the Next.js dev runtime. `style-src` still allows `unsafe-inline` because
-runtime style attributes are used. The HTTP audit checks that the nonce changes between requests
-and that pages still render.
+The CSP allows `'unsafe-inline'` for scripts, because Next.js injects an inline bootstrap script and without a nonce the browser blocks the app. That weakens XSS defence.
 
-## Database transport and exposure
+The fix, when you are ready to test it:
 
-Remote Postgres connections verify TLS certificates (`rejectUnauthorized: true`); localhost
-connections use the local transport. The application uses the Postgres connection directly rather
-than Supabase Auth or the Supabase client SDK. Every application table in the `public` schema has Row Level Security enabled and no policies for
-`anon` or `authenticated`. This intentionally denies direct Data API reads and writes: the app uses
-its own server-side session model and a trusted database-owner connection. Keep `DATABASE_URL` private,
-never expose database credentials or a service-role key in browser code, and do not add public policies
-without redesigning authorization around Supabase Auth and workspace ownership.
+1. Add `middleware.ts` generating a per-request nonce with `randomBytes(16).toString('base64')`.
+2. Send it on a request header; replace `'unsafe-inline'` with `'nonce-<value>'` and `'strict-dynamic'`.
+3. Next picks the nonce up from the CSP request header and applies it to its own scripts.
+4. Test every page. Any inline handler or `dangerouslySetInnerHTML` will break, which is the point.
+
+Until then, XSS rests on React's escaping plus the CSP's other directives, not on the script directive.
 
 ## Deliberate omissions
 
 - No in-memory mode. Without `DATABASE_URL` the API returns 503 rather than pretending to store leads.
-- Password reset is implemented with a single-use hashed token, a 30-minute expiry, generic request responses, and session revocation. Configure a mail transport for delivery.
+- No password reset. Not built rather than built badly; add a signed single-use 30-minute token when needed.
 - No 2FA yet. The schema has room (`users.disabled_at`, session metadata); the UI does not.
-- Rate limits use Redis when `REDIS_URL` is configured; otherwise they are per process. On multi-instance production, configure Redis and `REDIS_TOKEN` as required by the provider.
+- Rate limits are per process. On serverless each instance counts separately; for production put the same calls behind Redis and key by IP plus account.

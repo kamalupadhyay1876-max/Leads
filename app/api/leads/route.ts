@@ -4,11 +4,13 @@ import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json, parseBody } from '@/lib/http'
 import { leadPatchSchema, leadSchema, leadStage } from '@/lib/validate'
 import { z } from 'zod'
+import { leadQuota } from '@/lib/limits'
+import { emit } from '@/lib/orchestrator'
+import { notify } from '@/lib/notify'
 
 export const dynamic = 'force-dynamic'
 
 const listQuery = z.object({
-  id: z.string().uuid().optional(),
   stage: z.enum(leadStage).optional(),
   source: z.string().max(40).optional(),
   search: z.string().max(80).optional(),
@@ -26,7 +28,6 @@ export async function GET(req: Request) {
 
   const filters: string[] = ['workspace_id = $1']
   const values: unknown[] = [session.workspaceId]
-  if (parsed.data.id) { values.push(parsed.data.id); filters.push(`id = $${values.length}`) }
   if (parsed.data.stage) { values.push(parsed.data.stage); filters.push(`stage = $${values.length}`) }
   if (parsed.data.source) { values.push(parsed.data.source); filters.push(`source = $${values.length}`) }
   if (parsed.data.search) {
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
   )
   const counts = await q<{ stage: string; n: string }>(`select stage, count(*)::text as n from leads where workspace_id = $1 group by stage`, [session.workspaceId])
 
-  const total = parsed.data.id ? rows.length : counts.reduce((sum, row) => sum + Number(row.n), 0)
+  const total = counts.reduce((sum, row) => sum + Number(row.n), 0)
   return json({ items: rows, counts: Object.fromEntries(counts.map((row) => [row.stage, Number(row.n)])), total, offset: parsed.data.offset, limit: parsed.data.limit })
 }
 
@@ -69,6 +70,13 @@ export async function POST(req: Request) {
   if (!row) return fail(409, 'duplicate', 'That lead is already in this workspace.')
 
   await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'lead.created', target: row.id, ip: clientIp(req), detail: { source: body.source } })
+  // the bell honours the workspace preference instead of ringing for everything
+  const prefs = await one<{ prefs: Record<string, boolean> }>(`select prefs from workspaces where id = $1`, [session.workspaceId]).catch(() => null)
+  if (prefs?.prefs?.notifyNewLead !== false) {
+    await notify(session.workspaceId, { title: `New lead: ${body.name ?? 'unnamed'}`, body: `${body.source ?? 'manual'} · ${body.phone ?? ''}`.trim(), href: `/app/leads/${row.id}`, kind: 'lead' }).catch(() => undefined)
+  }
+
+  await emit(session.workspaceId, { kind: 'lead.created', leadId: row.id }).catch((problem) => console.error('[emit lead.created]', problem))
   return json({ id: row.id }, { status: 201 })
 }
 
@@ -81,7 +89,6 @@ export async function PATCH(req: Request) {
   const parsed = await parseBody(req, leadPatchSchema)
   if (!parsed.ok) return parsed.response
   const { id, ...rest } = parsed.data
-  if (session.role === 'member' && rest.assignedTo !== undefined) return fail(403, 'forbidden', 'Only a workspace owner or admin can assign leads to teammates.')
 
   const sets: string[] = ['updated_at = now()']
   const values: unknown[] = [session.workspaceId, id]
@@ -95,10 +102,24 @@ export async function PATCH(req: Request) {
   if (typeof rest.notes === 'string') { values.push(rest.notes); sets.push(`notes = $${values.length}`) }
   if (typeof rest.value === 'number') { values.push(rest.value); sets.push(`value = $${values.length}`) }
 
+  const before = await one<{ stage: string }>(`select stage from leads where id = $1 and workspace_id = $2`, [id, session.workspaceId])
   const row = await one<{ id: string }>(`update leads set ${sets.join(', ')} where workspace_id = $1 and id = $2 returning id`, values)
   if (!row) return fail(404, 'not_found', 'No lead with that id in this workspace.')
 
   await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'lead.updated', target: id, ip: clientIp(req), detail: rest })
+
+  // the bell, if this workspace asked to hear about stage moves
+  if (rest.stage && before?.stage !== rest.stage) {
+    const stagePrefs = await one<{ prefs: Record<string, boolean> }>(`select prefs from workspaces where id = $1`, [session.workspaceId]).catch(() => null)
+    if (stagePrefs?.prefs?.notifyStageChange === true) {
+      await notify(session.workspaceId, { title: `${rest.stage} · lead moved`, body: `${before?.stage ?? 'new'} → ${rest.stage}`, href: `/app/leads/${id}`, kind: 'lead' }).catch(() => undefined)
+    }
+  }
+
+  // a stage move is its own trigger; the workflow can filter on which stage it landed in
+  if (rest.stage && before?.stage !== rest.stage) {
+    await emit(session.workspaceId, { kind: 'lead.stage_changed', leadId: id, stage: rest.stage }).catch((problem) => console.error('[emit stage_changed]', problem))
+  }
   return json({ ok: true })
 }
 

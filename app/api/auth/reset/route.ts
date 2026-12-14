@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     await audit({ actor: user.email, action: 'auth.login_failed', ip, detail: { resetRequested: true, sent: sent.ok } })
 
     // If mail is not configured, the operator needs the link; the user still gets the generic answer.
-    if (!(await canSend())) return json({ ...generic, operatorNote: `No mail transport configured. Link: ${link}` })
+    if (!canSend()) return json({ ...generic, operatorNote: `No mail transport configured. Link: ${link}` })
     return json(generic)
   }
 

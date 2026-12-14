@@ -75,19 +75,23 @@ Full list with reasoning in `docs/security.md`. In short:
 - No in-memory fallback: without `DATABASE_URL` the app returns a clean `503` rather than pretending
   to store leads
 
-### Content Security Policy
+### The one weakness, stated plainly
 
-The app uses a per-request nonce-based CSP from `middleware.ts`. Production `script-src` does not
-allow `unsafe-inline`; runtime style attributes still require `style-src 'unsafe-inline'`.
+The CSP allows `'unsafe-inline'` for scripts, because Next's runtime injects inline bootstrap code.
+That weakens XSS defence. The fix is a nonce-based CSP via middleware; it is not on yet because it
+needs testing against every page before it ships. `docs/security.md` has the exact patch.
 
 ## Audit
 
-`npm run audit` runs cryptographic checks and, when a server is available at the configured URL, HTTP security checks. It exits non-zero on any failed check:
+`npm run audit` runs 53 checks and exits non-zero on any failure:
 
 - 13 cryptographic: hashing round-trip, wrong password rejected, salted, no plaintext leak, envelope
   seal/open, **AAD mismatch rejected across workspace and across connector**, tamper detection,
   fresh IV per seal, API key entropy, hash irreversibility
-- HTTP: anonymous reads refused, cross-origin writes refused, malformed input rejected, security headers checked, and public pages verified when a server is running
+- 27 HTTP: nine endpoints refusing anonymous reads (including reports, team and the lead detail route), every workspace route redirecting an anonymous visitor to sign-in **and serving the login form instead of the protected body**, invite acceptance requiring a session (including the CSV export and the connector
+  self-test), cross-origin write refused, unknown intake refused, malformed JSON → clean 400, weak
+  signup → field errors, six security headers, no `X-Powered-By`, pages rendering without leaking
+  the session cookie
 
 ## Production
 
@@ -97,17 +101,21 @@ deliberately not built. The short version:
 - `lib/env.ts` refuses to boot half-configured
 - password reset is complete (single-use hashed token, 30 minutes, all sessions killed)
 - rate limits move to Redis when `REDIS_URL` is set
-- the CSP uses a per-request nonce — production `script-src` does not allow inline scripts
+- the CSP uses a per-request nonce — `script-src` no longer allows inline
 - 401 always comes before 503, so an anonymous caller learns nothing about your setup
 - `docker compose up --build` gives you Postgres and the app locally in one command
 
 ## Deploy
 
-`railway.json`, `render.yaml` and a three-stage `Dockerfile` are in the repo. Any host with Postgres
-works; `db/schema.sql` applies itself on first request and is idempotent.
+**Railway, one service, nothing external** — see `docs/deploy-railway.md`. The image bundles Postgres:
+push the repo, deploy, add a volume at `/data`, done. No `DATABASE_URL`, no `ENCRYPTION_KEY`, no
+Redis, no mail provider required; the entrypoint generates the key into the volume and applies the
+schema on boot.
 
-Environment: `DATABASE_URL`, `ENCRYPTION_KEY` (32 bytes, base64 — generate with
-`openssl rand -base64 32`), `APP_URL`, plus the optional provider credentials.
+**Anywhere else with a Postgres** — set `DATABASE_URL`, `ENCRYPTION_KEY` (`openssl rand -base64 32`)
+and `APP_URL`. `render.yaml` and the same `Dockerfile` work; `db/schema.sql` is idempotent.
+
+**Locally with Docker** — `docker compose up --build`.
 
 Rotating `ENCRYPTION_KEY` invalidates every sealed credential: users reconnect their OAuth sources.
 That is the intended behaviour, not a bug.

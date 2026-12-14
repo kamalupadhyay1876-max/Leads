@@ -36,10 +36,10 @@ export async function getSession(): Promise<Session | null> {
 
   const row = await one<{
     session_id: string; user_id: string; email: string; name: string
-    workspace_id: string; workspace_name: string; role: string; disabled_at: string | null; is_platform_admin: boolean; suspended_at: string | null
+    workspace_id: string; workspace_name: string; role: string; disabled_at: string | null; email_verified_at: string | null; is_platform_admin: boolean; suspended_at: string | null
   }>(
     `select s.id as session_id, u.id as user_id, u.email, u.name, w.id as workspace_id, w.name as workspace_name,
-            m.role, u.disabled_at, u.is_platform_admin, w.suspended_at
+            m.role, u.disabled_at, u.email_verified_at, u.is_platform_admin, w.suspended_at
        from sessions s
        join users u on u.id = s.user_id
        join memberships m on m.user_id = u.id
@@ -52,7 +52,7 @@ export async function getSession(): Promise<Session | null> {
       limit 1`,
     [hashToken(token)],
   )
-  if (!row || row.disabled_at) return null
+  if (!row || row.disabled_at || !row.email_verified_at) return null
   // a suspended business loses access to its workspace; the platform admin keeps theirs
   if (row.suspended_at && !row.is_platform_admin) return null
 

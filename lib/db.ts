@@ -66,7 +66,10 @@ async function verifyRuntimeRole() {
       'active_role.rolsuper as active_super,',
       'active_role.rolcreaterole as active_createrole,',
       'active_role.rolcreatedb as active_createdb,',
-      'active_role.rolbypassrls as active_bypassrls',
+      'active_role.rolbypassrls as active_bypassrls,',
+      "has_schema_privilege(current_user, 'public', 'CREATE') as active_create_schema,",
+      "has_database_privilege(current_user, current_database(), 'CREATE') as active_create_database,",
+      "has_table_privilege(current_user, 'public.leads', 'TRUNCATE') as active_truncate_leads",
       'from pg_roles session_role',
       'join pg_roles active_role on active_role.rolname = current_user',
       'where session_role.rolname = session_user',
@@ -75,9 +78,11 @@ async function verifyRuntimeRole() {
       const row = result.rows[0] as {
         session_super: boolean; session_createrole: boolean; session_createdb: boolean
         active_super: boolean; active_createrole: boolean; active_createdb: boolean; active_bypassrls: boolean
+        active_create_schema: boolean; active_create_database: boolean; active_truncate_leads: boolean
       } | undefined
       if (!row || row.session_super || row.session_createrole || row.session_createdb ||
-          row.active_super || row.active_createrole || row.active_createdb || !row.active_bypassrls) {
+          row.active_super || row.active_createrole || row.active_createdb || !row.active_bypassrls ||
+          row.active_create_schema || row.active_create_database || row.active_truncate_leads) {
         throw new Error('Least-privilege database role verification failed; query execution is blocked.')
       }
     }).catch((error) => {

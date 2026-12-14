@@ -49,6 +49,8 @@ check('Meta webhook subscription requests have a timeout', read('lib/meta-provis
 check('API key labels are schema-validated', read('app/api/apikeys/route.ts').includes('z.object({ label: z.string().trim().min(1).max(40).optional() })'))
 check('invite token type and length are validated', read('app/api/join/route.ts').includes('body.token.length > 200'))
 check('OAuth exchange regression tests are part of npm test', read('package.json').includes('test:oauth'))
+check('Meta Graph API calls use current v27.0 endpoints', ['lib/connectors.ts', 'lib/meta-provision.ts', 'app/api/bots/route.ts', 'app/api/bots/webhook/[workspaceId]/route.ts'].every((file) => read(file).includes('v27.0')))
+check('expired Meta Graph API versions are absent from runtime connectors', !['lib/connectors.ts', 'lib/meta-provision.ts', 'app/api/bots/route.ts', 'app/api/bots/webhook/[workspaceId]/route.ts'].some((file) => /v20\\.0|v21\\.0/.test(read(file))))
 
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))

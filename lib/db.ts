@@ -39,6 +39,9 @@ export function pool(): Pool {
       options: '-c lock_timeout=5000 -c idle_in_transaction_session_timeout=20000',
       application_name: 'leads',
     })
+    g.__leadsPool.on('error', (error) => {
+      console.error('[db] idle pool client error', databaseErrorSummary(error))
+    })
   }
   return g.__leadsPool
 }

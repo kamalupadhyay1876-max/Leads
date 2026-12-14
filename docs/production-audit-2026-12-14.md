@@ -2,8 +2,8 @@
 
 ## Executive assessment
 
-**Current live production-readiness estimate: 7.6/10.**  
-**Code and engineering foundation estimate: 8.4/10.**
+**Current live production-readiness estimate: 7.7/10.**  
+**Code and engineering foundation estimate: 8.6/10.**
 
 These are engineering assessments, not an independent certification. The live app is healthy, and several high-risk implementation defects have been corrected. It is still a controlled pilot, not a fully verified commercial SaaS.
 
@@ -14,7 +14,7 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `344f44baecfa9917034704c7d2ba7a79f7cc108e` (PR #46 merged and deployed).
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `b7630d2d2c5bb95aef159c3f35a8cc516ed5fa62` (PR #48 merged and deployed). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
 
 Latest main CI passed:
 - Full-history Gitleaks: 686 commits scanned, no unallowlisted leaks found.
@@ -31,11 +31,11 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 | Area | Score | Reason |
 |---|---:|---|
 | Architecture and maintainability | 8.2/10 | Real PostgreSQL-backed app, workspace model and structured routes |
-| CI and code quality | 8.6/10 | Multiple test layers, static security checks, dependency audit and production build |
+| CI and code quality | 8.8/10 | Multiple test layers, static security checks, dependency audit and production build; Node 24 in CI and all production Docker stages |
 | Authentication and application security | 8.0/10 | Scrypt passwords, hashed sessions, encrypted connector tokens, CSRF/CSP, bounded bodies and rate limits |
 | Database security and tenant isolation | 6.8/10 | Restricted role provisioned but not active; tenant isolation remains application-enforced |
-| Deployment reliability | 8.2/10 | Railway deployment succeeds; health and route smoke checks pass |
-| Performance | 7.0/10 | Health probe had a cold sample around 2.4 seconds; warm-path profiling is still needed |
+| Deployment reliability | 8.4/10 | Railway deploy succeeds in Singapore; health and route smoke checks pass |
+| Performance | 7.5/10 | Moved the app closer to Indian users and the Sydney database; post-move HTTP logs show fast warm responses but the sample is too small for a load claim |
 | Integrations | 6.0/10 | OAuth and Meta code hardened; real provider sandbox credentials and end-to-end flows remain unverified |
 | Backup and recovery | 4.5/10 | R2 workflow exists but is disabled; no real backup or restore drill yet |
 | Privacy and commercial readiness | 4.8/10 | Pilot notice is now truthful, but support contact, DPA, retention and deletion process are incomplete |
@@ -89,12 +89,18 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 - Scan covered 686 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
 - The allowlist is one fingerprint only; no broad path/rule suppression.
 
+
+### PR #48 — supported production runtime
+- Done — merged and deployed. All three Docker stages now use Node 24 Alpine, matching CI; package engines and lockfile require Node 24.
+- Root cause: production images still used Node 20 after its 2026-04-30 end-of-life date. Node 24 remains a supported LTS line.
+- A regression assertion now fails if the Docker stages drift back to Node 20.
+
 ## Live production checks
 
 | Check | Observed result |
 |---|---|
-| Railway deployment | Success on commit `fca444d` |
-| `GET /api/health` | HTTP 200; PostgreSQL connected; sampled latency about 2.18 seconds |
+| Railway deployment | Success on commit `b7630d2`; Node 24 Docker image; Singapore region; one replica; no attached volume |
+| `GET /api/health` | HTTP 200; PostgreSQL connected; after region move, Railway HTTP log sample includes 107–144 ms warm health requests and one 1.23 s cold request |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
 | `GET /route-probe.txt` | HTTP 404 |
@@ -103,27 +109,27 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 | Privacy and Terms | Updated pilot notices served successfully |
 | Homepage/signup gate | Homepage says signups paused; `/signup` shows the pause notice; no unusable form is shown |
 | Login/reset gate | `/login` explains signup/reset pause; `/forgot` shows the pause notice; sign-in remains available |
-| Homepage SEO | Crawler still reports `noindex,nofollow` on the Railway homepage despite source metadata declaring index/follow |
+| Homepage SEO | Source metadata declares index/follow and live `robots.txt` allows `/`; one crawler's page-metadata field reports noindex on all pages. Raw response-header verification is still needed; do not treat the crawler field alone as proof of a production noindex header |
 | Sampled server errors | No confirmed 5xx in the inspected sample; some 499 client-aborted requests |
 
-The cold health probe took about 2.4 seconds in one sample. This is not proof of a slow SQL query; it needs connection-pool and cold-start profiling. The app should not scale replicas until Redis and database connection capacity are ready.
+The app was previously in Railway US East while Supabase was in Sydney. It has now moved to Railway Singapore (the nearest Asia-Pacific region Railway currently offers), reducing geographic distance to India and the database. Post-move server-side HTTP logs show warm health requests around 107–144 ms, with one cold request around 1.23 seconds; this small sample is not a load test. Do not scale replicas until Redis and database connection capacity are ready.
 
 ## Database security finding — important
 
-The previous Railway database login was the Supabase `postgres` role. It was **not** a PostgreSQL superuser, but it had `BYPASSRLS`, `CREATEROLE` and `CREATEDB`. Rotating that password does not remove those privileges.
+The previous Railway database login was the Supabase `postgres` role. It was **not** a PostgreSQL superuser, but it had `BYPASSRLS`, `CREATEROLE` and `CREATEDB`. Rotating that password does not remove those privileges. The current Railway variable-name check confirms `DATABASE_URL_LEAST_PRIVILEGE` is still absent.
 
 A restricted role pair has been provisioned and verified in Supabase:
 
 - `leads_runtime`: NOLOGIN, BYPASSRLS, DML on public tables and sequences, no public-schema CREATE, no database CREATE and no TRUNCATE grant.
 - `leads_runtime_login`: LOGIN, NOINHERIT, member of `leads_runtime`, default role set to `leads_runtime`, no role/database creation privileges.
 
-**Not yet active:** `leads_runtime_login` has no password and Railway does not yet have `DATABASE_URL_LEAST_PRIVILEGE`. The live app still uses the old elevated `DATABASE_URL`.
+**Not yet active:** the `leads_runtime_login` role now has a password hash in Postgres, but Railway still does not have `DATABASE_URL_LEAST_PRIVILEGE`. The app therefore still falls back to `DATABASE_URL`; the new credential has not been tested from Railway. Do not paste or reveal it in chat.
 
-The code now prefers `DATABASE_URL_LEAST_PRIVILEGE` and verifies that the session/active role cannot create roles/databases or truncate the leads table, while requiring BYPASSRLS for the current custom-auth model. Keep the old URL for rollback until the new role passes the health check.
+The code now prefers `DATABASE_URL_LEAST_PRIVILEGE` and verifies that the session/active role cannot create roles/databases or truncate the leads table, while requiring BYPASSRLS for the current custom-auth model. The active role still bypasses RLS; this is a reduction from the old `postgres` login's role-management privileges, not database-enforced tenant isolation. Keep the old URL for rollback until the new role passes the health check.
 
 ### RLS and tenant isolation caveat
 
-The 21 public application tables have RLS enabled. Supabase `anon` and `authenticated` have no application-table grants, so the Supabase Data API roles cannot directly read those tables. However, the LEads server uses a custom session system and a BYPASSRLS runtime role. **Tenant isolation is therefore enforced by server-side workspace scoping, not by database RLS policies.** The restricted role reduces database privilege but does not turn this into database-enforced tenant isolation. A future RLS-per-workspace design needs transaction-scoped workspace context and adversarial tests; do not add policies blindly.
+The 21 public application tables have RLS enabled but no policies (Supabase reports this as an informational lint finding). Supabase `anon` and `authenticated` have no application-table grants, so the Supabase Data API roles cannot directly read those tables. The current Supabase advisor run reports no warning/critical security, performance or health issues; it reports 38 informational unused-index candidates, which were not blindly dropped. However, the LEads server uses a custom session system and a BYPASSRLS runtime role. **Tenant isolation is therefore enforced by server-side workspace scoping, not by database RLS policies.** The restricted role reduces database privilege but does not turn this into database-enforced tenant isolation. A future RLS-per-workspace design needs transaction-scoped workspace context and adversarial tests; do not add policies blindly.
 
 ## Remaining blockers — ordered
 
@@ -151,6 +157,13 @@ The 21 public application tables have RLS enabled. Supabase `anon` and `authenti
 9. Configure Upstash Redis before adding replicas. Free currently advertises one database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth; suitable for a small pilot, not an SLA-backed deployment.
 10. Add error/uptime monitoring, run load/soak tests, profile cold database connections, and complete an independent penetration test.
 11. Confirm public homepage indexing on a custom domain before SEO launch. The crawler reports `noindex,nofollow` on the homepage, while the app layout declares index/follow. This mismatch needs response-header verification; do not assume the source metadata is winning.
+
+## Current infrastructure findings
+
+- Railway variables still do not include `RESEND_API_KEY`, `MAIL_FROM`, `REDIS_URL` or `DATABASE_URL_LEAST_PRIVILEGE`; values were not read.
+- Supabase metadata shows the project is `ACTIVE_HEALTHY`, PostgreSQL 17.12, region `ap-southeast-2` (Sydney).
+- The 21 public application tables currently report zero rows. No production records were changed during this audit.
+- Old overlapping PRs #11, #31 and #32 were closed as superseded by the rebased and merged PR #35; no unreviewed duplicate security branch remains open.
 
 ## Free-first infrastructure
 

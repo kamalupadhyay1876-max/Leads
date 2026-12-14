@@ -16,7 +16,7 @@ npm run audit http://127.0.0.1:3000
 
 | Public | |
 | --- | --- |
-| `/` | what it is, what it does not do |
+| `/` | product overview, sources, Terms and Privacy links |
 | `/help` | five-step getting started, plus the curl to post a lead |
 | `/signup`, `/login` | workspace creation and sign-in |
 | `/join/[token]` | accept a team invite |
@@ -99,11 +99,15 @@ needs testing against every page before it ships. `docs/security.md` has the exa
 deliberately not built. The short version:
 
 - `lib/env.ts` refuses to boot half-configured
-- password reset is complete (single-use hashed token, 30 minutes, all sessions killed)
+- email delivery is disabled; signup activates accounts directly, and password-reset email cannot currently be sent
 - rate limits move to Redis when `REDIS_URL` is set
 - the CSP uses a per-request nonce — `script-src` no longer allows inline
 - 401 always comes before 503, so an anonymous caller learns nothing about your setup
 - `docker compose up --build` gives you Postgres and the app locally in one command
+
+## Legal and privacy
+
+Public pages: `/terms` (Terms of Service) and `/privacy` (Privacy Policy). Signup requires acceptance of the Terms and acknowledgement of the Privacy Policy. These are pilot notices and still require operator identity/contact details and jurisdiction-specific legal review before commercial onboarding.
 
 ## Deploy
 

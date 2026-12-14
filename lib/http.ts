@@ -75,6 +75,123 @@ export async function parseBody<T extends z.ZodType>(req: Request, schema: T): P
   return { ok: true, data: parsed.data }
 }
 
+export async function readJsonObject(
+  req: Request,
+  maxBytes = MAX_JSON_BODY_BYTES,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; response: Response }> {
+  const declaredLength = req.headers.get('content-length')
+  if (declaredLength !== null) {
+    const length = Number(declaredLength)
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { ok: false, response: fail(400, 'bad_content_length', 'Invalid request body length.') }
+    }
+    if (length > maxBytes) return { ok: false, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+  }
+
+  const reader = req.body?.getReader()
+  if (!reader) return { ok: false, response: fail(400, 'bad_json', 'Send a JSON object.') }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return { ok: false, response: fail(400, 'bad_json', 'Send a JSON object.') }
+    }
+    return { ok: true, data: value as Record<string, unknown> }
+  } catch {
+    return { ok: false, response: fail(400, 'bad_json', 'Send a valid JSON object.') }
+  } finally {
+    try { reader.releaseLock() } catch { /* stream already released */ }
+  }
+}
+
+/** Bounded form-data parser for the public connector intake. */
+export async function readFormData(req: Request, maxBytes = MAX_JSON_BODY_BYTES) {
+  const declaredLength = req.headers.get('content-length')
+  if (declaredLength !== null) {
+    const length = Number(declaredLength)
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { ok: false as const, response: fail(400, 'bad_content_length', 'Invalid request body length.') }
+    }
+    if (length > maxBytes) return { ok: false as const, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+  }
+  const reader = req.body?.getReader()
+  if (!reader) return { ok: false as const, response: fail(400, 'bad_body', 'Send form data.') }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false as const, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+    const response = new Response(bytes, { headers: { 'Content-Type': req.headers.get('content-type') ?? '' } })
+    return { ok: true as const, data: await response.formData() }
+  } catch {
+    return { ok: false as const, response: fail(400, 'bad_body', 'Send valid form data.') }
+  } finally {
+    try { reader.releaseLock() } catch { /* stream already released */ }
+  }
+}
+
+/** Bounded text parser for connector payloads that are not JSON or form-data. */
+export async function readTextBody(req: Request, maxBytes = MAX_JSON_BODY_BYTES) {
+  const declaredLength = req.headers.get('content-length')
+  if (declaredLength !== null) {
+    const length = Number(declaredLength)
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { ok: false as const, response: fail(400, 'bad_content_length', 'Invalid request body length.') }
+    }
+    if (length > maxBytes) return { ok: false as const, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+  }
+  const reader = req.body?.getReader()
+  if (!reader) return { ok: true as const, data: '' }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false as const, response: fail(413, 'payload_too_large', 'Request body is too large.') }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+    return { ok: true as const, data: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  } catch {
+    return { ok: false as const, response: fail(400, 'bad_body', 'Send a valid text body.') }
+  } finally {
+    try { reader.releaseLock() } catch { /* stream already released */ }
+  }
+}
+
+
 /* ── rate limits: per process, deliberately simple ─────────────────────── */
 
 const buckets = new Map<string, { count: number; reset: number }>()

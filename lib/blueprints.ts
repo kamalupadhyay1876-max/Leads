@@ -370,13 +370,13 @@ export const BLUEPRINTS: Blueprint[] = [
     graph: { trigger: {"kind":"lead.created"}, conditions: [], actions: [{"kind":"notify.app","message":"New enquiry: {{name}} · {{phone}} · {{source}}"}] },
   },
   {
-    id: 'qualified-team-alert', name: 'Qualified lead team alert', category: 'Team',
+    id: 'qualified-team-alert', name: 'Qualified stage team notification', category: 'Team',
     blurb: 'Notify the workspace when a lead becomes qualified.',
     needs: [],
     graph: { trigger: {"kind":"lead.stage_changed","to":"qualified"}, conditions: [], actions: [{"kind":"notify.app","message":"Qualified lead: {{name}} · ₹{{value}}"}] },
   },
   {
-    id: 'won-team-alert', name: 'Won deal handoff alert', category: 'Team',
+    id: 'won-team-alert', name: 'Won deal handoff notification', category: 'Team',
     blurb: 'Notify the workspace when a deal is won.',
     needs: [],
     graph: { trigger: {"kind":"lead.stage_changed","to":"won"}, conditions: [], actions: [{"kind":"notify.app","message":"Won: {{name}} · ₹{{value}}. Prepare the handoff."}] },

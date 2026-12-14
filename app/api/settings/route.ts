@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { deleteSetting, listSettings, PROVIDER_KEYS, setSetting } from '@/lib/settings'
 import { getEntitlement, upgradeHint } from '@/lib/entitlements'
 
@@ -28,7 +28,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `credentials needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as { key?: string; value?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { key?: string; value?: string }
   const allowed = PROVIDER_KEYS.some((spec) => spec.key === body.key)
   if (!allowed) return fail(422, 'unknown_key', 'That is not a key this app uses.')
   if (!body.value || body.value.trim().length < 4) return fail(422, 'too_short', 'That value looks too short.')

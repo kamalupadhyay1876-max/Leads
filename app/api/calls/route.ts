@@ -1,6 +1,6 @@
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { placeCall } from '@/lib/calling'
 import { getEntitlement, upgradeHint } from '@/lib/entitlements'
 
@@ -35,7 +35,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `calling needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as { leadId?: string; to?: string; script?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { leadId?: string; to?: string; script?: string }
   const lead = body.leadId
     ? await q<{ id: string; phone: string | null; name: string | null }>(`select id, phone, name from leads where id = $1 and workspace_id = $2`, [body.leadId, session.workspaceId])
     : []

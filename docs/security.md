@@ -65,3 +65,10 @@ Until then, XSS rests on React's escaping plus the CSP's other directives, not o
 - No password reset. Not built rather than built badly; add a signed single-use 30-minute token when needed.
 - No 2FA yet. The schema has room (`users.disabled_at`, session metadata); the UI does not.
 - Rate limits are per process. On serverless each instance counts separately; for production put the same calls behind Redis and key by IP plus account.
+
+
+## Outbound request controls
+
+User-configured workflow webhooks and mail relays use the pinned HTTPS client in `lib/outbound.ts`. It accepts HTTPS on port 443 only, rejects embedded credentials and non-public DNS results, resolves all A/AAAA records and pins the socket to a validated public address, keeps TLS certificate verification enabled, never follows redirects, and bounds request size and timeouts. Slack notifications are restricted to Slack's official webhook hostnames.
+
+Password-reset endpoints never return reset tokens in API responses. If no delivery channel is configured, no reset token is minted; if delivery fails, the token is invalidated. Rate-limit client IP selection uses the right-most address appended by the trusted reverse proxy.

@@ -66,7 +66,7 @@ R2 encrypts objects at rest with AES-256 and protects transport with TLS. Keep t
 
 Cloudflare's current Standard free allowance is 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. Usage beyond the allowance can incur charges; monitor usage. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 
-**Important limitation:** the workflow proves that a remote archive is readable and byte-identical to the uploaded dump. It does not yet perform a full restore into a separate Supabase project. Complete and document that restore drill before treating disaster recovery as verified. The local `scripts/backup.mjs` also writes plaintext archives, but enforces 0700 directory and 0600 file permissions; use only a private persistent encrypted volume for local copies.
+**Important limitation:** the workflow proves that a remote archive is readable and byte-identical to the uploaded dump. It does not yet perform a full restore into a separate Supabase project. The database role bootstrap is preserved in `db/roles/production-runtime.sql`; after a restore, run that file as the database admin, set a fresh password for `leads_runtime_login`, then validate the application and tenant isolation. Complete and document that restore drill before treating disaster recovery as verified. The local `scripts/backup.mjs` also writes plaintext archives, but enforces 0700 directory and 0600 file permissions; use only a private persistent encrypted volume for local copies.
 
 ## Single-replica vs scaled deployment
 

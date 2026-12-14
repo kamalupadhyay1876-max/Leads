@@ -34,7 +34,6 @@ COPY --from=build /app/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh
 
 EXPOSE 3000
-VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" | grep -q '"database":"postgres"' || exit 1
 

@@ -24,7 +24,7 @@ export function envProblems(): { key: string; problem: string }[] {
   const dbKey = process.env.DATABASE_URL_LEAST_PRIVILEGE ? 'DATABASE_URL_LEAST_PRIVILEGE' : 'DATABASE_URL'
   const dbValue = process.env[dbKey]
   if (!dbValue) problems.push({ key: dbKey, problem: 'missing — Postgres connection string' })
-  else if (!/^postgres(ql)?:\\/\\//.test(dbValue)) problems.push({ key: dbKey, problem: 'must start with postgres:// or postgresql://' })
+  else if (!/^postgres(ql)?:\/\//.test(dbValue)) problems.push({ key: dbKey, problem: 'must start with postgres:// or postgresql://' })
   for (const check of checks) {
     const value = process.env[check.key]
     if (!value) {

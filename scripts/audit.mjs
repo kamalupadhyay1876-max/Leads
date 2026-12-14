@@ -179,7 +179,7 @@ const robots = await call('/robots.txt')
 ok('robots.txt keeps the workspace out of search', robots.status === 200 && /Disallow: \/app/.test(robots.body))
 
 const healthDetail = JSON.parse(health.body)
-ok('health reports the rate-limit backend honestly', ['redis', 'memory'].some((mode) => String(healthDetail.rateLimit ?? '').startsWith(mode)), String(healthDetail.rateLimit ?? '').slice(0, 40))
+ok('public health endpoint exposes no internal connection or integration settings', !['rateLimit', 'poolStats', 'databaseRole', 'google', 'meta', 'whatsapp', 'mail', 'encryption'].some((key) => Object.prototype.hasOwnProperty.call(healthDetail, key)), Object.keys(healthDetail).join(', '))
 
 const help = await call('/help')
 ok('the public help page renders', help.status === 200 && help.body.includes('Getting started'))

@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +27,9 @@ export async function POST(req: Request) {
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { workspaceId?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { workspaceId?: string }
   if (!body.workspaceId) return fail(422, 'missing_workspace', 'Which workspace?')
 
   // membership is the authorisation, not the request body

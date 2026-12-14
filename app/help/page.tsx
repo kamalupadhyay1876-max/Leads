@@ -48,17 +48,8 @@ export default function HelpPage() {
         </p>
       </section>
 
-      <section className="mt-10 border-t border-line pt-8">
-        <h2 className="text-[15px] font-medium">What it will not do</h2>
-        <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-ink2">
-          <li>It does not message your customers, run ads, or invent a price.</li>
-          <li>It does not share your leads with another workspace. Every query is scoped to your workspace id.</li>
-          <li>It does not keep working without a database. Without one it says so instead of pretending.</li>
-        </ul>
-      </section>
-
       <p className="mt-10 text-[13px] text-ink3">
-        <Link href="/signup" className="underline">Create a workspace</Link> · <Link href="/login" className="underline">Sign in</Link>
+        <Link href="/signup" className="underline">Create a workspace</Link> · <Link href="/login" className="underline">Sign in</Link> · <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
       </p>
     </main>
   )

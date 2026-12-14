@@ -13,7 +13,7 @@ const query = z.object({ stage: z.enum(leadStage).optional(), source: z.string()
 const cell = (value: unknown) => {
   const raw = value === null || value === undefined ? '' : String(value)
   // Excel/Sheets interpret cells beginning with formula characters as executable formulas.
-  const text = /^[\u0000-\u0020]*[=+\-@]/.test(raw) ? "'" + raw : raw
+  const text = /^[\u0000-\u0020]*[=+@-]/.test(raw) ? "'" + raw : raw
   return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text
 }
 

@@ -1,95 +1,68 @@
 # Security model
 
-Written to be checked, not admired. Each line names the control, where it lives, and how it is verified.
+This document describes the current controls and their boundaries. Passing automated tests is evidence for the tested cases, not proof that the application is vulnerability-free.
 
-## Authentication
+## Authentication and sessions
 
-| Control | Where | Verified by |
-| --- | --- | --- |
-| Passwords hashed with scrypt (N=32768, r=8, p=1), 16-byte salt per user | `lib/crypto.ts` | audit: round-trip, wrong password, salted, no plaintext |
-| Hash records its parameters so cost can be raised later | `lib/crypto.ts` | audit: parameter prefix present |
-| Login does the same work whether or not the email exists | `app/api/auth/route.ts` | constant dummy verify on miss |
-| Login failures rate limited and audited | `app/api/auth/route.ts` | IP-wide and hashed-account buckets; memory fallback unless Redis is configured |
+- Passwords use scrypt with a per-user salt.
+- Login uses a dummy password verification for unknown accounts to reduce account-enumeration timing differences.
+- Login, verification, reset and sensitive endpoints are rate-limited.
+- Signup requires an available email transport and sends a mailbox-verification link. Login refuses unverified users.
+- Verification tokens are hashed at rest, single-use and expire after 24 hours.
+- Password-reset tokens are hashed, single-use and expire after 30 minutes. Public responses do not reveal whether an account exists or return reset tokens.
+- A successful password reset changes the password and revokes existing sessions atomically.
+- Session cookies are HttpOnly, Secure in production and SameSite=Lax. Session tokens are opaque random values; only their hashes are stored.
+- TOTP MFA and one-time recovery codes are implemented. TOTP secrets are encrypted at rest with user-bound authenticated encryption.
 
-## Sessions
+## Tenant isolation — critical boundary
 
-- 256-bit token from `randomBytes(32)`, base64url.
-- Only the SHA-256 hash is stored; the raw token never touches the database.
-- Cookie: `httpOnly`, `Secure` in production, `SameSite=Lax`, path `/`.
-- 12-hour idle window refreshed on use, hard-capped at 30 days absolute.
-- Logout deletes the row, so the token is dead server-side.
-- Every protected route calls `getSession()` itself. There is no middleware auth at all: middleware-only authorization was bypassable in Next.js (CVE-2025-29927).
+The application uses its own hashed-cookie session system, not Supabase Auth JWTs. Workspace context must be taken from the authenticated server-side session, never trusted from request bodies, query strings or arbitrary headers.
 
-## Tenant isolation
+RLS is enabled on the 21 application tables with no policies. Public `anon` and `authenticated` PostgREST roles have no application-table privileges. The Railway application connects with a privileged database role that bypasses RLS. Therefore RLS is not the control enforcing tenant isolation for application requests: server-side workspace-scoped queries and regression tests are.
 
-Every table has `workspace_id`. Every query takes it from `getSession()`, never from the request body, query string or headers. No route accepts a workspace id as input.
+Do not add generic `auth.uid()` policies or change the runtime database role without designing a transaction-scoped, server-verified workspace context and testing every query path. A least-privilege runtime role with custom-auth-compatible RLS is a separate hardening project.
 
-The one cross-tenant risk in a token product is a ciphertext moved between rows. The AAD is `workspaceId|connectorId`, so copying an envelope into another workspace's connector makes the GCM tag check fail and it throws instead of returning another tenant's tokens. The audit proves both directions.
+## Connector credentials and cryptography
 
-## Connector credentials
+- Connector credentials use AES-256-GCM with fresh IVs and authenticated associated data bound to workspace and connector identity.
+- TOTP secrets are encrypted at rest and associated with the user identity.
+- Session and one-time tokens are stored as hashes, not plaintext.
+- Never return connector credentials or raw reset/verification tokens from public APIs.
 
-- AES-256-GCM, fresh 96-bit IV per seal.
-- One envelope holds access and refresh together, auth tag inside.
-- AAD binds the envelope to workspace and connector.
-- Never returned by any endpoint; the connections API returns metadata only.
-- Decryption happens only in the path that calls the provider.
-- Disconnect revokes the local connection immediately.
+## Input, request limits and CSRF
 
-## CSRF and input
+- JSON, form-data and raw webhook readers enforce streaming byte limits. Content-Length is not trusted as the only limit.
+- Request data is validated with Zod before it reaches business logic.
+- SQL queries are parameterized.
+- CSV export neutralizes spreadsheet formula prefixes.
+- CSV import checks connector/workspace ownership.
+- Mutating browser requests use an Origin/Host guard. Missing Origin is allowed for server-to-server clients; webhook routes must apply their own authentication/signature controls.
 
-- `SameSite=Lax` on the session cookie.
-- Every mutating handler calls `guard(req)`: an `Origin` that does not match `Host` is refused. A missing `Origin` (curl, webhooks) is allowed by design.
-- Every body is parsed with Zod; failures return 422 with per-field messages and never reach SQL.
-- All SQL is parameterised. No user input is interpolated anywhere in `lib/` or `app/api/`.
+## Rate limiting
 
-## Headers (security headers in `next.config.mjs`; nonce CSP in `middleware.ts`)
+- With `REDIS_URL`, an atomic Lua script increments counters and assigns TTL. If configured Redis is unavailable or returns invalid data, the limiter fails closed.
+- Without Redis, a bounded/pruned in-process map is used. It is only suitable for a single replica, resets on restart and is not shared between replicas.
+- Rate-limit IP selection uses Railway's overwritten `X-Real-IP` header; do not trust arbitrary `X-Forwarded-For` values.
 
-Strict-Transport-Security (2 years, preload), X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy (camera/mic/geo off), Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy, Content-Security-Policy with `object-src 'none'` and `frame-ancestors 'none'`, X-Powered-By removed.
+## Browser security and outbound requests
 
-## The known weakness
+- Security headers are configured in `next.config.mjs`; nonce-based CSP is generated per request in `middleware.ts`.
+- `X-Powered-By` is disabled.
+- Outbound webhook/mail relay requests use `lib/outbound.ts`: HTTPS on port 443, public DNS address validation and pinning, TLS verification, no redirects, and bounded payload/timeouts.
+- Slack notifications are restricted to official Slack webhook hosts.
 
-The CSP allows `'unsafe-inline'` for scripts, because Next.js injects an inline bootstrap script and without a nonce the browser blocks the app. That weakens XSS defence.
+## Database and recovery
 
-The fix, when you are ready to test it:
+The database host is responsible for backups. The application repository contains backup tooling, but the presence of a script does not prove a backup is running or restorable. Operators must configure retention/alerts and perform a restore drill into a separate database.
 
-1. Add `middleware.ts` generating a per-request nonce with `randomBytes(16).toString('base64')`.
-2. Send it on a request header; replace `'unsafe-inline'` with `'nonce-<value>'` and `'strict-dynamic'`.
-3. Next picks the nonce up from the CSP request header and applies it to its own scripts.
-4. Test every page. Any inline handler or `dangerouslySetInnerHTML` will break, which is the point.
+## Verification status and limits
 
-Until then, XSS rests on React's escaping plus the CSP's other directives, not on the script directive.
+Automated CI currently covers dependency audit, TypeScript, production build, unit/security regression tests and a security smoke audit. Those checks do not replace:
+- authenticated end-to-end tests against production,
+- adversarial cross-workspace testing across every route,
+- provider-side OAuth/webhook verification,
+- backup restore and disaster-recovery drills,
+- load/soak testing,
+- independent penetration testing.
 
-## Deliberate omissions
-
-- No in-memory mode. Without `DATABASE_URL` the API returns 503 rather than pretending to store leads.
-- Password reset uses a 30-minute, single-use hashed token; password update and session revocation run in one transaction. Delivery still requires a configured mail transport.
-- Signup fails closed when no mail transport is configured; a user/workspace is only retained after verification email delivery succeeds. Public signup responses never contain verification tokens or URLs.
-- Platform-admin bootstrap is granted only after the configured admin email has completed mailbox verification; matching an email string at signup is not sufficient.
-- Email-verification tokens are consumed atomically with the verified timestamp and platform-admin promotion.
-- TOTP MFA and one-time recovery codes are implemented; recovery codes are consumed atomically.
-- Rate limits use Redis when configured and otherwise fall back to per-process memory. The current production environment has no Redis variables, so the fallback is not globally shared across multiple app replicas.
-
-
-## Outbound request controls
-
-User-configured workflow webhooks and mail relays use the pinned HTTPS client in `lib/outbound.ts`. It accepts HTTPS on port 443 only, rejects embedded credentials and non-public DNS results, resolves all A/AAAA records and pins the socket to a validated public address, keeps TLS certificate verification enabled, never follows redirects, and bounds request size and timeouts. Slack notifications are restricted to Slack's official webhook hostnames.
-
-Password-reset endpoints never return reset tokens in API responses. If no delivery channel is configured, no reset token is minted; if delivery fails, the token is invalidated. Rate-limit client IP selection uses Railway's overwritten `X-Real-IP` header and does not trust arbitrary `X-Forwarded-For` values.
-
-
-## Railway client IP trust
-
-For the Railway public HTTP edge, rate-limit keys use `X-Real-IP`, which Railway documents as overwritten with the visitor IP. The app deliberately does not fall back to `X-Forwarded-For`, because Railway does not guarantee a stable hop count. Private-network callers bypass edge header sanitization; keep untrusted services out of the same Railway environment and do not expose a TCP proxy on this service. This is an environment trust boundary, not a cryptographic ingress identity.
-
-## Runtime canonical URLs
-
-The robots and sitemap metadata routes are forced dynamic so `APP_URL` is read at runtime. This avoids baking a local development URL into static build output when production environment variables are not present at build time.
-
-
-## Database access boundary (current architecture)
-
-The app uses its own hashed-cookie session system, not Supabase Auth JWTs. The public `anon` and `authenticated` PostgREST roles have no table privileges on the application schema; the API therefore cannot be made safe by adding generic `auth.uid()` policies. RLS is enabled on the 21 application tables with no policies, which is deny-by-default for those API roles.
-
-The Railway application currently connects with a privileged database role that bypasses RLS, so tenant isolation is enforced by server-side workspace-scoped queries and regression tests rather than database policies. Do not add `auth.uid()` policies or switch the connection role without first introducing a transaction-scoped, server-verified workspace context and testing every query path. A least-privilege runtime role plus custom-auth-compatible RLS remains a separate hardening phase.
-
-The Supabase performance linter's 13 unindexed foreign keys were fixed with the additive migration `20261214084400_add_remaining_foreign_key_indexes.sql`. The remaining "unused index" notices are expected on an empty/new database; do not drop those indexes until production workload evidence shows they are unnecessary.
+Report vulnerabilities with a reproducible route, role, request shape and impact. Never place live credentials or customer data in test fixtures or public issues.

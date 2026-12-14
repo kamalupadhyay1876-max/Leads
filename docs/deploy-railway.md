@@ -49,3 +49,8 @@ Run repository CI and the production audit after deployment. A green build alone
 ## 5. Rollback
 
 If the new application fails, roll back the Railway deployment to the previous successful release. Keep the database migration additive and forward-compatible; do not restore an old database snapshot over live data unless a verified recovery is required.
+
+
+## Supabase PostgreSQL TLS
+
+For Supabase Session Pooler connections, set `DATABASE_CA_CERT_BASE64` to the base64-encoded contents of the public `prod-ca-2021.crt` certificate downloaded from Database Settings → SSL Configuration. Keep `DATABASE_SSL_REJECT_UNAUTHORIZED=true`. The app strips conflicting SSL query parameters from the URL and supplies the CA explicitly to node-postgres, preserving certificate-chain and hostname verification. Never work around certificate errors by setting `rejectUnauthorized=false`.

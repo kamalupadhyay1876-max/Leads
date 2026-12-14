@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth'
 import { apiKeyPrefix, hashToken, newApiKey } from '@/lib/crypto'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
+import { limit } from '@/lib/ratelimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +23,8 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (session.role === 'member') return fail(403, 'forbidden', 'Only an owner or admin can create keys.')
+  const gate = await limit(`apikey-create:${session.userId}`, 5, 15 * 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many API keys created. Try again later.')
 
   const parsedBody = await readJsonObject(req)
   if (!parsedBody.ok) return parsedBody.response

@@ -18,8 +18,10 @@ export async function POST(req: Request) {
 
   const parsedBody = await readJsonObject(req)
   if (!parsedBody.ok) return parsedBody.response
-  const body = parsedBody.data as { token?: string }
-  if (!body.token) return fail(422, 'missing_token', 'That link is incomplete.')
+  const body = parsedBody.data as { token?: unknown }
+  if (typeof body.token !== 'string' || body.token.length < 20 || body.token.length > 200) {
+    return fail(422, 'missing_token', 'That invite link is incomplete or invalid.')
+  }
 
   const invite = await one<{ id: string; workspace_id: string; email: string; role: string }>(
     `select id, workspace_id, email, role from invites

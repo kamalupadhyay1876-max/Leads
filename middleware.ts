@@ -23,6 +23,13 @@ export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const isDev = process.env.NODE_ENV !== 'production'
 
+  let requireHttpsUpgrade = process.env.NODE_ENV === 'production'
+  try {
+    requireHttpsUpgrade = new URL(process.env.APP_URL ?? '').protocol === 'https:'
+  } catch {
+    // Local development without APP_URL must remain usable over HTTP.
+  }
+
   const csp = [
     "default-src 'self'",
     // 'strict-dynamic' lets the nonced bootstrap load the rest of the chunks
@@ -36,7 +43,7 @@ export function middleware(request: NextRequest) {
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    'upgrade-insecure-requests',
+    ...(requireHttpsUpgrade ? ['upgrade-insecure-requests'] : []),
   ].join('; ')
 
   const headers = new Headers(request.headers)

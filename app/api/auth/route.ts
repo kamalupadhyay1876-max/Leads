@@ -1,30 +1,33 @@
 import { cookies } from 'next/headers'
 import { audit } from '@/lib/audit'
 import { cookieOptions, createSession, destroySession, getSession } from '@/lib/auth'
-import { hashPassword, verifyPassword } from '@/lib/crypto'
+import { hashPassword, hashToken, newToken, verifyPassword } from '@/lib/crypto'
 import { hasDb, one, q, tx } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured, parseBody } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, parseBody, safe } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 import { authSchema } from '@/lib/validate'
 import { registrationLocked } from '@/lib/settings'
-import { hashToken, newToken } from '@/lib/crypto'
 import { sendMail } from '@/lib/mailer'
 import { verifyTotp } from '@/lib/totp'
 import { verifyEmail } from '@/lib/email-templates'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: Request) {
+async function postAuth(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
 
   const ip = clientIp(req)
-  const gate = await limit(`auth:${ip}`, 10, 10 * 60 * 1000)
-  if (!gate.ok) return fail(429, 'rate_limited', 'Too many attempts. Wait a few minutes.')
+  const ipGate = await limit(`auth-ip:${ip}`, 60, 10 * 60 * 1000)
+  if (!ipGate.ok) return fail(429, 'rate_limited', 'Too many attempts from this network. Wait a few minutes.')
 
   const parsed = await parseBody(req, authSchema)
   if (!parsed.ok) return parsed.response
   const body = parsed.data
+  if (body.action === 'login') {
+    const accountGate = await limit(`auth-account:${hashToken(body.email)}`, 10, 10 * 60 * 1000)
+    if (!accountGate.ok) return fail(429, 'rate_limited', 'Too many attempts for this account. Wait a few minutes.')
+  }
   if (body.action !== 'logout' && !hasDb()) return notConfigured()
 
   if (body.action === 'signup') {
@@ -104,10 +107,12 @@ export async function POST(req: Request) {
       if (!passed && recovery) {
         // a lost phone: one-time codes, hashed at rest, marked used on success
         const row = await one<{ id: string }>(
-          `select id from recovery_codes where user_id = $1 and code_hash = $2 and used_at is null`,
+          `update recovery_codes set used_at = now()
+            where user_id = $1 and code_hash = $2 and used_at is null
+            returning id`,
           [user.id, hashToken(recovery.trim().toUpperCase())],
         )
-        if (row) { await q(`update recovery_codes set used_at = now() where id = $1`, [row.id]); passed = true }
+        if (row) passed = true
       }
 
       if (!passed) {
@@ -143,7 +148,7 @@ export async function POST(req: Request) {
   return json({ ok: true })
 }
 
-export async function GET() {
+async function getAuth() {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   return json({
@@ -151,3 +156,6 @@ export async function GET() {
     workspace: { id: session.workspaceId, name: session.workspaceName },
   })
 }
+
+export const POST = safe(postAuth)
+export const GET = safe(getAuth)

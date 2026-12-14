@@ -71,4 +71,4 @@ export const teamRoleSchema = z.object({
 export const joinSchema = z.object({ token: z.string().trim().min(10).max(200) })
 
 /** The inbound webhook accepts loose shapes; we map what we can and keep the rest in payload. */
-export const hookSchema = z.record(z.unknown())
+export const hookSchema = z.record(z.string(), z.unknown())

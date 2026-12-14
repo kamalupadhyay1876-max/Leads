@@ -6,12 +6,65 @@ export const json = (data: unknown, init?: ResponseInit) =>
 export const fail = (status: number, code: string, message: string, fields?: Record<string, string>) =>
   json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status })
 
-export async function parseBody<T extends z.ZodTypeAny>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
+/** Convert unexpected API exceptions into stable JSON errors without leaking SQL or secrets. */
+export function safe<T extends (...args: any[]) => Promise<Response>>(handler: T) {
+  return async (...args: Parameters<T>): Promise<Response> => {
+    const requestId = crypto.randomUUID()
+    try {
+      return await handler(...args)
+    } catch (error) {
+      const value = error && typeof error === 'object' ? error as Record<string, unknown> : {}
+      console.error('[api] unhandled route error', {
+        requestId,
+        name: typeof value.name === 'string' ? value.name : 'Error',
+        code: typeof value.code === 'string' ? value.code : undefined,
+      })
+      return fail(500, 'internal_error', `Request failed. Reference: ${requestId}`)
+    }
+  }
+}
+
+const MAX_JSON_BODY_BYTES = 256 * 1024
+
+export async function parseBody<T extends z.ZodType>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
+  const declaredLength = req.headers.get('content-length')
+  if (declaredLength !== null) {
+    const length = Number(declaredLength)
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { ok: false, response: fail(400, 'bad_content_length', 'Invalid request body length.') }
+    }
+    if (length > MAX_JSON_BODY_BYTES) {
+      return { ok: false, response: fail(413, 'payload_too_large', 'Request body exceeds 256 KB.') }
+    }
+  }
+
+  const reader = req.body?.getReader()
+  if (!reader) return { ok: false, response: fail(400, 'bad_json', 'Send a JSON body.') }
+  const chunks: Uint8Array[] = []
+  let total = 0
   let raw: unknown
   try {
-    raw = await req.json()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false, response: fail(413, 'payload_too_large', 'Request body exceeds 256 KB.') }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   } catch {
     return { ok: false, response: fail(400, 'bad_json', 'Send a JSON body.') }
+  } finally {
+    try { reader.releaseLock() } catch { /* already released by the stream */ }
   }
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
@@ -38,8 +91,11 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
   return { ok: true, remaining: limit - bucket.count }
 }
 
-export const clientIp = (req: Request) =>
-  req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? 'unknown'
+export const clientIp = (req: Request) => {
+  // Railway's public HTTP edge overwrites X-Real-IP with the visitor IP. It does not promise a
+  // fixed X-Forwarded-For hop count. Keep the trust boundary explicit: no XFF fallback.
+  return req.headers.get('x-real-ip')?.trim() || 'unknown'
+}
 
 /**
  * CSRF: browsers send Origin on cross-site writes. We accept a missing Origin (curl, webhooks)
@@ -48,9 +104,20 @@ export const clientIp = (req: Request) =>
 export function originOk(req: Request): boolean {
   const origin = req.headers.get('origin')
   if (!origin) return true
-  const host = req.headers.get('host')
   try {
-    return new URL(origin).host === host
+    const parsedOrigin = new URL(origin)
+    const allowedOrigins = new Set<string>()
+    const appUrl = process.env.APP_URL
+    if (appUrl) {
+      try { allowedOrigins.add(new URL(appUrl).origin) } catch { /* invalid APP_URL is rejected by env validation */ }
+    }
+    try { allowedOrigins.add(new URL(req.url).origin) } catch { /* malformed request URL */ }
+    const host = req.headers.get('host')
+    const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+    if (host && forwardedProto && /^[a-z][a-z0-9+.-]*$/.test(forwardedProto)) {
+      allowedOrigins.add(`${forwardedProto}://${host.toLowerCase()}`)
+    }
+    return allowedOrigins.has(parsedOrigin.origin)
   } catch {
     return false
   }

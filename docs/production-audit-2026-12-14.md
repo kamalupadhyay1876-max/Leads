@@ -14,11 +14,11 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `02739a375bc8780e076a1d8d25375608d7957ae9`.
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `c2497c016477f0b34e2f354a5e3ad4e3cd54fb13` (PR #39 merged and deployed).
 
 Latest main CI passed:
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 95 passed, 0 failed.
+- Source-level security assertions: 98 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
 - TypeScript, production build and production-server smoke audit passed.
@@ -70,14 +70,15 @@ This review is not a full-history secret scan, independent penetration test, aut
 - Privacy and Terms pages no longer claim the customer controls the database or can self-delete a whole workspace.
 
 ### PR #39 — CI cleanup
-- Pending CI review at the time of this report.
-- Consolidates duplicate CI workflows, moves actions to Node 24 and makes mobile ZIP uploads create a PR rather than push directly to main.
+- Done — merged and deployed. Main CI passed on Node 24.
+- Consolidated duplicate CI workflows, pinned current first-party actions to immutable SHAs and removed the old one-time cleanup workflow.
+- The mobile ZIP upload helper is manual-only, rejects unsafe paths/symlinks/oversized archives and creates a review PR rather than pushing directly to main.
 
 ## Live production checks
 
 | Check | Observed result |
 |---|---|
-| Railway deployment | Success on commit `02739a3` |
+| Railway deployment | Success on commit `c2497c0` |
 | `GET /api/health` | HTTP 200; PostgreSQL connected |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
@@ -131,7 +132,7 @@ The 21 public application tables have RLS enabled. Supabase `anon` and `authenti
 ### P2 — scale and polish
 9. Configure Upstash Redis before adding replicas. Free currently advertises one database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth; suitable for a small pilot, not an SLA-backed deployment.
 10. Add error/uptime monitoring, run load/soak tests, profile cold database connections, and complete an independent penetration test.
-11. Confirm public homepage indexing on a custom domain before SEO launch. The crawler metadata reported `noindex,nofollow` on the Railway-hosted pages; the source layout declares index/follow, so verify response headers after a custom domain is configured.
+11. Confirm public homepage indexing on a custom domain before SEO launch. The crawler reports `noindex,nofollow` on the homepage, while the app layout declares index/follow. This mismatch needs response-header verification; do not assume the source metadata is winning.
 
 ## Free-first infrastructure
 

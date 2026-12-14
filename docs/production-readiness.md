@@ -20,6 +20,7 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
 | P1 | Gate public signup until email transport is verified | Done — PR #41 merged/deployed | Homepage CTA and signup form remain paused until `canSend()` is true |
 | P1 | Gate password-reset form and email-dependent login links | Done — PR #43 merged/deployed | Login remains available; signup/reset links and forgot-password form are hidden until email is configured |
+| P1 | Add full-history secret scanning | Done — PR #46 merged/deployed | MIT Gitleaks CLI scans all refs/history; 686 commits scanned with one exact public RFC test-vector fingerprint exception |
 | P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
 | P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |

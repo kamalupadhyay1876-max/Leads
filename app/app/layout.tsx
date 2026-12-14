@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { hasDb } from '@/lib/db'
+import { hasDb, one, databaseErrorSummary } from '@/lib/db'
 import { AppShell } from '@/components/app-shell'
 import { getEntitlement } from '@/lib/entitlements'
 
@@ -11,10 +11,12 @@ export const dynamic = 'force-dynamic'
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Authorize in the data layer, not in middleware: CVE-2025-29927 bypassed middleware-only checks.
   let session = null
+  let sessionCheckFailed = false
   try {
     session = await getSession()
-  } catch {
-    session = null
+  } catch (error) {
+    sessionCheckFailed = true
+    console.error('[auth] workspace session check failed', databaseErrorSummary(error))
   }
 
   if (!session) {
@@ -32,6 +34,40 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </p>
           <p className="mt-4 text-[13px] text-ink3">
             <a href="/api/health" className="underline">/api/health</a> shows exactly what the server is missing.
+          </p>
+        </main>
+      )
+    }
+    // A missing cookie is not proof that the database is healthy. Probe PostgreSQL before
+    // redirecting, and keep infrastructure/auth failures distinct from a normal signed-out user.
+    try {
+      const probe = await one<{ ok: number }>('select 1 as ok')
+      if (probe?.ok !== 1) throw new Error('Database health probe returned an unexpected result.')
+    } catch (error) {
+      console.error('[auth] workspace database probe failed', databaseErrorSummary(error))
+      return (
+        <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6">
+          <h1 className="text-[22px] font-medium tracking-tight">Database temporarily unavailable</h1>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink2">
+            LEads could not verify your session because the database is not responding. Your data has not
+            been deleted. Wait a moment, then reload this page.
+          </p>
+          <p className="mt-4 text-[13px] text-ink3">
+            <a href="/api/health" className="underline">Check database health</a>
+          </p>
+        </main>
+      )
+    }
+    if (sessionCheckFailed) {
+      return (
+        <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6">
+          <h1 className="text-[22px] font-medium tracking-tight">Unable to verify session</h1>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink2">
+            The database is reachable, but session validation failed. Reload the page. If this continues,
+            contact the deployment owner.
+          </p>
+          <p className="mt-4 text-[13px] text-ink3">
+            <a href="/api/health" className="underline">Check database health</a>
           </p>
         </main>
       )

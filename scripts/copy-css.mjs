@@ -1,20 +1,23 @@
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import postcss from 'postcss'
+import tailwindcss from 'tailwindcss'
+import autoprefixer from 'autoprefixer'
 
-const cssDir = join(process.cwd(), '.next', 'static', 'css')
-const publicDir = join(process.cwd(), 'public')
-const files = readdirSync(cssDir).filter((name) => name.endsWith('.css')).sort()
+const root = process.cwd()
+const sourcePath = join(root, 'app', 'globals.css')
+const outputPath = join(root, 'public', 'leads.css')
+const source = readFileSync(sourcePath, 'utf8')
 
-if (files.length === 0) {
-  throw new Error('Next.js produced no CSS assets; refusing to deploy an unstyled LEads application.')
+const result = await postcss([
+  tailwindcss({ config: join(root, 'tailwind.config.ts') }),
+  autoprefixer(),
+]).process(source, { from: sourcePath, to: outputPath })
+
+if (!result.css.includes('.mx-auto') || !result.css.includes('#FBFAF7')) {
+  throw new Error('Compiled global stylesheet is missing expected LEads Tailwind utilities or base tokens; refusing to deploy.')
 }
 
-mkdirSync(publicDir, { recursive: true })
-const output = files.map((name) => {
-  const path = join(cssDir, name)
-  if (statSync(path).size === 0) throw new Error(`Compiled CSS asset is empty: ${name}`)
-  return readFileSync(path, 'utf8')
-}).join('\n')
-
-writeFileSync(join(publicDir, 'leads.css'), output, { encoding: 'utf8', mode: 0o644 })
-console.log(`[css] Published ${files.length} compiled stylesheet(s) as public/leads.css (${Buffer.byteLength(output)} bytes).`)
+mkdirSync(join(root, 'public'), { recursive: true })
+writeFileSync(outputPath, result.css, { encoding: 'utf8', mode: 0o644 })
+console.log(`[css] Compiled original app/globals.css into public/leads.css (${Buffer.byteLength(result.css)} bytes).`)

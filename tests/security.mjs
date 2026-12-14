@@ -29,6 +29,7 @@ check('provider secrets are read through the vault or env', read('lib/settings.t
 console.log('\n2 · passwords are hashed, never stored')
 const crypto = read('lib/crypto.ts')
 check('passwords use scrypt (memory-hard)', crypto.includes('scrypt'))
+check('TOTP secrets are encrypted at rest with user-bound AES-GCM AAD', read('app/api/auth/mfa/route.ts').includes("seal(secret, `totp|${session.userId}`)") && read('app/api/auth/route.ts').includes("open(storedSecret, `totp|${user.id}`)"))
 check('a per-user salt is generated', crypto.includes('randomBytes'))
 check('comparison is constant time', crypto.includes('timingSafeEqual'))
 

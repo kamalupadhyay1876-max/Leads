@@ -25,7 +25,7 @@ Latest main CI passed:
 - Tenant-isolation scanner: 74 SQL statements across 14 tenant-owned tables; 0 findings.
 - TypeScript, production build and production-server smoke audit passed.
 
-This review includes a full-history Gitleaks scan across 686 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
+This review includes a full-history Gitleaks scan across 735 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
 
 ## Scorecard
 
@@ -87,7 +87,7 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 
 ### PR #46 — full-history secret scanning
 - Done — merged and deployed. CI downloads the MIT-licensed Gitleaks CLI, verifies its SHA-256 digest and scans all refs/full Git history.
-- Scan covered 686 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
+- Scan covered 735 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
 - The allowlist is one fingerprint only; no broad path/rule suppression.
 
 
@@ -102,7 +102,31 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 - Added two regression assertions; CI, TypeScript, production build and smoke audit passed.
 - Owner configuration remains: set `SWEEP_SECRET` (at least 32 random bytes) and configure a scheduler if idle-lead automations should run without a signed-in user.
 
-NaN## Live production checks
+### PR #53 — per-workspace WhatsApp verification
+- Done — merged and deployed as commit `afb980d`.
+- Generic webhook verification now resolves the connector workspace credential, uses constant-time comparison, rate-limits attempts, bounds token/challenge lengths and returns `Cache-Control: no-store`.
+- Invalid hook-key production probe returned 404; no provider credentials were exposed.
+
+### PR #54 — tenant-isolation audit expansion and predicate fixes
+- Done — merged and deployed as commit `9c20166`.
+- Expanded source audit from 9 to 14 tenant-owned tables and included public webhook, bot-webhook, invite and OAuth routes.
+- CI scans 74 SQL statements and reports zero unscoped findings.
+- Fixed three primary-key-only updates by adding workspace predicates: WhatsApp lead notes, invite acceptance and connector activity.
+- This is stronger source-level coverage, not an authenticated two-workspace runtime attack test or database-enforced RLS.
+
+### PRs #55 and #56 — public SEO metadata
+- Done — merged and deployed as commit `01709e2`.
+- Root cause: the workspace route/layout fallback could render the public Home component under the workspace route metadata boundary; the parent layout's noindex metadata leaked onto `/`.
+- The workspace page now generates metadata from the same trusted `x-leads-original-path` decision as the page/layout.
+- Live browser verification: homepage title `LEads — every lead in one place`, robots `index, follow`, canonical points to the public root. `/help` is index/follow; `/login`, `/signup` and `/app` are noindex/nofollow.
+
+### PR #57 — warm PostgreSQL pool
+- Done — merged and deployed as commit `d2c70f9`.
+- Pool keeps one minimum connection alive and enables TCP keepalive.
+- Supabase `pg_stat_statements`: `SELECT 1` mean 0.01 ms, max 0.06 ms (167 calls).
+- Railway HTTP logs: first cold health probe 1,123 ms; subsequent warm probes 111, 116 and 131 ms. This supports the cold pooler/TLS setup hypothesis; it is not a load test.
+
+## Live production checks
 
 | Check | Observed result |
 |---|---|

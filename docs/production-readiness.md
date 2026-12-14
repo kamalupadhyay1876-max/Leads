@@ -15,7 +15,8 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Remove public route-probe artifact | In PR #36 | `GET /route-probe.txt` must return 404 after deployment |
 | P1 | Add first-party favicon | In PR #36 | `GET /favicon.svg` returns 200; no favicon 404s |
 | P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
-| P1 | Database backup + isolated restore drill | Blocked on backup destination and owner approval | Encrypted off-site backup exists; restore to a separate DB passes; recovery steps recorded |
+| P1 | Automated private R2 backup | Workflow implemented; owner secrets and bucket setup pending | Daily workflow uploads a TLS-verified public-schema dump, downloads and verifies the remote copy |
+| P1 | Database isolated restore drill | Not yet complete | Restore a real backup into a separate database; record recovery time and steps |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
 | P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |

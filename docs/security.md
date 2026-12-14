@@ -22,6 +22,14 @@ RLS is enabled on the 21 application tables with no policies. Public `anon` and 
 
 Do not add generic `auth.uid()` policies or change the runtime database role without designing a transaction-scoped, server-verified workspace context and testing every query path. A least-privilege runtime role with custom-auth-compatible RLS is a separate hardening project.
 
+## OAuth and provider credentials
+
+- Google authorization-code exchange uses a form-urlencoded POST body; client secrets and codes are not placed in the token endpoint URL.
+- Meta's documented Graph OAuth code exchange uses its versioned GET endpoint and query parameters. Treat provider-side URL logging as a residual constraint; never log or persist the full outbound URL in LEads.
+- Meta app-credential validation sends the app access token in an Authorization bearer header, not in the URL. Meta webhook subscription requests have a strict timeout and no redirects.
+- OAuth callback attempts are rate-limited, provider errors clear state cookies, token responses are bounded and validated, and connector plus encrypted-token rows are committed in one database transaction.
+- Meta Graph API requests use v27.0 (current at this review); re-check the official changelog before future version upgrades.
+
 ## Connector credentials and cryptography
 
 - Connector credentials use AES-256-GCM with fresh IVs and authenticated associated data bound to workspace and connector identity.

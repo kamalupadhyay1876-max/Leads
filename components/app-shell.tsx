@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { WorkspaceSwitcher } from './workspace-switcher'
+import { NotificationBell } from './notification-bell'
 
 const groups = [
   { title: 'WORK', items: [

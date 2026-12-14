@@ -10,6 +10,8 @@
  */
 const GRAPH = 'https://graph.facebook.com/v27.0'
 
+import { validatePublicHttpsUrl } from './outbound'
+
 export type SubscribeResult = { ok: boolean; error?: string; object?: string }
 
 const objectFor = (channel: string) => (channel === 'instagram' ? 'instagram' : 'whatsapp_business_account')
@@ -21,19 +23,16 @@ export async function subscribeWebhook(input: {
   callbackUrl: string
   verifyToken: string
 }): Promise<SubscribeResult> {
-  if (!/^\\d{5,30}$/.test(input.appId) || !input.appSecret || input.appSecret.length > 512) {
+  if (!/^\d{5,30}$/.test(input.appId) || !input.appSecret || input.appSecret.length > 512) {
     return { ok: false, error: 'Meta app credentials are invalid.' }
   }
   if (input.channel !== 'instagram' && input.channel !== 'whatsapp') {
     return { ok: false, error: 'Unsupported Meta webhook channel.' }
   }
   try {
-    const callback = new URL(input.callbackUrl)
-    if (callback.protocol !== 'https:' || callback.username || callback.password) {
-      return { ok: false, error: 'Webhook callback must be a public HTTPS URL.' }
-    }
+    validatePublicHttpsUrl(input.callbackUrl)
   } catch {
-    return { ok: false, error: 'Webhook callback URL is invalid.' }
+    return { ok: false, error: 'Webhook callback must be a public HTTPS URL.' }
   }
   if (input.verifyToken.length < 1 || input.verifyToken.length > 512) {
     return { ok: false, error: 'Webhook verify token is invalid.' }

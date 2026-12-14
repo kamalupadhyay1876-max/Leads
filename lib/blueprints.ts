@@ -273,14 +273,14 @@ export const BLUEPRINTS: Blueprint[] = [
       actions: [{ kind: 'notify.app', message: 'Phone contact available for follow-up: {{name}}.' }] },
   },
   {
-    id: 'qualified-stage-alert', name: 'Qualified lead team alert', category: 'Team',
+    id: 'qualified-stage-alert', name: 'Qualified stage in-app ping', category: 'Team',
     blurb: 'Notifies the team when a lead enters the qualified stage.',
     needs: [],
     graph: { trigger: { kind: 'lead.stage_changed', to: 'qualified' }, conditions: [],
       actions: [{ kind: 'notify.app', message: 'Qualified lead needs a next step: {{name}} · ₹{{value}}' }] },
   },
   {
-    id: 'won-deal-alert', name: 'Won deal handoff alert', category: 'Money',
+    id: 'won-deal-alert', name: 'Won deal in-app handoff ping', category: 'Money',
     blurb: 'Notifies the workspace when a deal is marked won.',
     needs: [],
     graph: { trigger: { kind: 'lead.stage_changed', to: 'won' }, conditions: [],
@@ -322,7 +322,7 @@ export const BLUEPRINTS: Blueprint[] = [
     graph: { trigger: {"kind":"lead.created"}, conditions: [], actions: [{"kind":"ai.complete","saveTo":"notes","prompt":"Review this lead using only the supplied fields. Write: (1) evidence of intent, (2) missing qualification facts, (3) one next question. Do not invent a numeric score. Lead: {{name}}, source {{source}}, value {{value}}, stage {{stage}}."}] },
   },
   {
-    id: 'ai-objection-coach', name: 'AI objection response draft', category: 'AI',
+    id: 'ai-objection-prep-coach', name: 'AI objection response prep', category: 'AI',
     blurb: 'When a lead reaches qualified, draft a calm response plan for the likely objection; never send it automatically.',
     needs: ["OPENAI_API_KEY"],
     graph: { trigger: {"kind":"lead.stage_changed","to":"qualified"}, conditions: [], actions: [{"kind":"ai.complete","saveTo":"notes","prompt":"Create a short objection-handling prep note for {{name}}. List likely concerns only as hypotheses, one discovery question, and a truthful response framework. Do not invent product facts or send a message."}] },
@@ -397,13 +397,13 @@ export const BLUEPRINTS: Blueprint[] = [
     id: 'phone-missing-alert', name: 'Lead missing contact number', category: 'Team',
     blurb: 'Alert the team when a new lead has no phone number.',
     needs: [],
-    graph: { trigger: {"kind":"lead.created"}, conditions: [{"field":"phone","op":"exists","value":""}], actions: [{"kind":"notify.app","message":"Contact details incomplete for {{name}}. Add a phone number before outreach."}] },
+    graph: { trigger: {"kind":"lead.created"}, conditions: [{"field":"phone","op":"eq","value":""}], actions: [{"kind":"notify.app","message":"Contact details incomplete for {{name}}. Add a phone number before outreach."}] },
   },
   {
     id: 'email-missing-alert', name: 'Lead missing email alert', category: 'Team',
     blurb: 'Alert the team when a lead arrives without an email address.',
     needs: [],
-    graph: { trigger: {"kind":"lead.created"}, conditions: [{"field":"email","op":"exists","value":""}], actions: [{"kind":"notify.app","message":"Email missing for {{name}}. Confirm the preferred contact channel."}] },
+    graph: { trigger: {"kind":"lead.created"}, conditions: [{"field":"email","op":"eq","value":""}], actions: [{"kind":"notify.app","message":"Email missing for {{name}}. Confirm the preferred contact channel."}] },
   },
   {
     id: 'meta-source-alert', name: 'Meta source notification', category: 'Team',

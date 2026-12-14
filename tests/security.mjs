@@ -38,6 +38,7 @@ check('security docs disclose that the privileged runtime DB role bypasses RLS',
 check('production docs require a restore drill, not just backups', read('docs/production.md').includes('Perform a restore into a separate database'))
 
 check('runtime database prefers the restricted URL when configured', read('lib/db.ts').includes('DATABASE_URL_LEAST_PRIVILEGE || process.env.DATABASE_URL'))
+check('environment validation accepts the restricted DB URL without legacy URL', read('lib/env.ts').includes("process.env.DATABASE_URL_LEAST_PRIVILEGE ? 'DATABASE_URL_LEAST_PRIVILEGE' : 'DATABASE_URL'"))
 check('restricted database URL blocks privileged runtime roles and destructive DDL', read('lib/db.ts').includes('session_role.rolcreaterole') && read('lib/db.ts').includes('active_role.rolcreatedb') && read('lib/db.ts').includes('active_role.rolbypassrls') && read('lib/db.ts').includes('active_create_schema') && read('lib/db.ts').includes('active_truncate_leads'))
 check('restricted database URL requires externally managed schema', read('lib/db.ts').includes('DATABASE_URL_LEAST_PRIVILEGE requires SCHEMA_MANAGED_EXTERNALLY=true'))
 check('all rate limiting uses the shared fail-closed limiter', !read('lib/http.ts').includes('export function rateLimit(') && read('lib/ratelimit.ts').includes('if (!result) return { ok: false'))

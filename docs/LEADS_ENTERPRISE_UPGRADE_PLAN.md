@@ -74,7 +74,7 @@ The repository already contains meaningful foundations:
 | P1 | Email, Meta, Google and WhatsApp credentials are not fully configured | Complete provider setup and verify each connector end-to-end |
 | P1 | Backup/restore and operational recovery are not proven by a restore drill | Schedule backups, restore to an isolated target and document RPO/RTO |
 | P2 | Some documentation is stale and contradicts the current code (MFA, password reset, CSP, audit counts) | Reconcile docs with actual implementation and CI evidence |
-| P2 | UI is functional but visually plain and inconsistent across modules | Establish one premium design system and refactor module-by-module |
+
 | P2 | CRM entities are still lead-centric | Add first-class contacts, companies/accounts, deals, tasks and activity timeline incrementally |
 
 Do not delete the 25 indexes reported as unused until production query statistics exist. A new or lightly used database can make valid indexes look unused.
@@ -184,38 +184,15 @@ Use role-aware navigation and contextual actions. Do not expose platform adminis
 
 Integrations must show one of: **Connected**, **Needs attention**, **Paused**, **Not configured**. Never show "Connected" merely because a secret exists.
 
-## 6. Premium UI/UX direction
+## 6. Existing UI/UX preservation (hard constraint)
 
-### Visual identity
+The current UI/UX is approved and must remain unchanged. This upgrade is not a redesign project.
 
-- Quiet luxury, editorial clarity and a serious business-tool feel.
-- Warm porcelain / ivory surfaces, deep ink typography, restrained forest or bronze accent.
-- One consistent type system with a distinctive display face and highly readable interface face.
-- Strong spacing rhythm, precise alignment, subtle borders and carefully used depth.
-- No purple-neon gradients, excessive glassmorphism, fake AI glow, decorative dashboards or oversized empty cards.
-- Use real customer data and meaningful empty states, not decorative charts.
-
-### Interaction rules
-
-- Every page has one obvious primary action.
-- Search and global create actions are always easy to reach.
-- Lead details open as a focused workspace with summary, timeline and next action.
-- Tables support keyboard navigation, sorting, filters, saved views and bulk actions.
-- Mobile layouts prioritize capture, calling, messaging and follow-up; no horizontal table scrolling.
-- Every form has visible labels, inline validation, disabled/loading states and a clear success/error result.
-- Destructive actions require a summary and confirmation; undo where feasible.
-- Respect reduced-motion, visible focus, contrast and 44px+ touch targets.
-- Target WCAG 2.2 AA; test with keyboard and screen readers, not only automated scans.
-
-### Screen acceptance criteria
-
-- **Today:** meaningful actions load from live data; no empty decorative chart.
-- **Inbox:** search/filter/pagination are stable; opening a record never loses current filters.
-- **Lead detail:** all changes persist and appear in the timeline; activity and next task are visible.
-- **Pipeline:** drag/drop or stage change has optimistic feedback and rollback on failure.
-- **Reports:** every metric can be traced to the exact filtered records.
-- **Automation:** preview is side-effect free; real run has explicit confirmation and a complete log.
-- **Settings:** credentials are masked, tested, scoped and revocable.
+- Do not change layouts, spacing, typography, colors, visual tokens, icons, navigation, page composition, component styling, animations or responsive behavior.
+- Do not replace, rearrange, rename or restyle existing UI components.
+- All work in this roadmap is limited to backend logic, database, API contracts, security, performance, integrations, observability, tests and deployment reliability.
+- Existing UI may be exercised in regression tests, but its appearance and interaction design are not to be modified.
+- If a backend requirement appears to need a UI change, stop and request explicit owner approval before touching the UI.
 
 ## 7. Technical architecture
 
@@ -322,15 +299,13 @@ Every business-owned row must have a workspace scope. Foreign keys, uniqueness, 
 
 **Exit gate:** CI green; tenant-isolation tests pass; no accidental side effects from preview; restore is demonstrated.
 
-### Phase 2 — premium experience and CRM core
+### Phase 2 — CRM backend capabilities (preserve existing UI)
 
-- Design tokens, typography, navigation, responsive shell and accessible components.
-- Today command centre and inbox UX.
-- First-class contacts, companies, deals and activity timeline.
+- First-class contacts, companies, deals and activity-timeline APIs/data model; do not redesign their existing screens.
 - Saved views, bulk actions, custom fields and import mapping.
 - Reports with drill-down and verified formulas.
 
-**Exit gate:** end-to-end create → assign → contact → follow-up → move pipeline → close → report flow passes on mobile and desktop.
+**Exit gate:** end-to-end create → assign → contact → follow-up → move pipeline → close → report flow passes through the existing UI on mobile and desktop without changing its design.
 
 ### Phase 3 — integrations and durable automation
 

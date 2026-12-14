@@ -131,10 +131,10 @@ ok('a page renders', page.status === 200)
 
 // Regression guard for the production incident: the HTML must reference its compiled CSS,
 // and every referenced stylesheet must be served as CSS rather than an HTML fallback.
-const stylesheetTags = [...page.body.matchAll(/<link\\b[^>]*>/gi)].map((match) => match[0])
+const stylesheetTags = [...page.body.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0])
 const stylesheetHrefs = stylesheetTags
   .filter((tag) => /rel=["']stylesheet["']/i.test(tag))
-  .map((tag) => tag.match(/href=["']([^"']+\\.css(?:\\?[^"']*)?)["']/i)?.[1])
+  .map((tag) => tag.match(/href=["']([^"']+\.css(?:\\?[^"']*)?)["']/i)?.[1])
   .filter(Boolean)
 ok('homepage HTML references a compiled stylesheet', stylesheetHrefs.length > 0, `found ${stylesheetHrefs.length}`)
 for (const href of stylesheetHrefs) {

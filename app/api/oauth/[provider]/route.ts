@@ -3,12 +3,14 @@ import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { authorizeUrlFor, specFor, type ConnectorKind } from '@/lib/connectors'
 import { newToken, seal } from '@/lib/crypto'
-import { one } from '@/lib/db'
-import { clientIp, fail, json } from '@/lib/http'
+import { tx } from '@/lib/db'
+import { clientIp, fail } from '@/lib/http'
+import { limit } from '@/lib/ratelimit'
+import { exchangeOAuthCode } from '@/lib/oauth'
 
 export const dynamic = 'force-dynamic'
 
-const baseUrl = (req: Request) => process.env.APP_URL ?? new URL(req.url).origin
+const baseUrl = (req: Request) => (process.env.APP_URL ?? new URL(req.url).origin).replace(/\\/+$/, '')
 
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params
@@ -18,9 +20,21 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in first.')
 
+  const ip = clientIp(req)
+  const gate = await limit(`oauth:${ip}`, 20, 10 * 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many connector authorization attempts. Try again later.')
+
   const url = new URL(req.url)
   const code = url.searchParams.get('code')
   const state = url.searchParams.get('state')
+  const providerError = url.searchParams.get('error')
+  if (providerError) {
+    const jar = await cookies()
+    jar.delete('leads_oauth')
+    jar.delete('leads_oauth_label')
+    return fail(400, 'oauth_denied', 'The provider authorization was cancelled or denied. Start again when ready.')
+  }
+  if (code && code.length > 4096) return fail(400, 'bad_code', 'The provider authorization response was invalid.')
   const redirectUri = `${baseUrl(req)}/api/oauth/${provider}`
 
   /* ── step 1: start. Mint a state, keep it in an httpOnly cookie, redirect. ── */
@@ -46,35 +60,40 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const clientSecret = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.META_APP_SECRET
   if (!clientId || !clientSecret) return fail(409, 'needs_credentials', 'Provider credentials are missing.')
 
-  const tokenUrl = new URL(spec.oauth.tokenUrl)
-  tokenUrl.searchParams.set('client_id', clientId)
-  tokenUrl.searchParams.set('client_secret', clientSecret)
-  tokenUrl.searchParams.set('redirect_uri', redirectUri)
-  tokenUrl.searchParams.set('code', code)
-  if (spec.oauth.provider === 'google') tokenUrl.searchParams.set('grant_type', 'authorization_code')
-
-  const response = await fetch(tokenUrl, { method: 'POST', headers: { Accept: 'application/json' } })
-  if (!response.ok) return fail(502, 'exchange_failed', 'The provider rejected the code. Try connecting again.')
-  const tokens = (await response.json()) as { access_token?: string; refresh_token?: string; expires_in?: number }
+  let tokens
+  try {
+    tokens = await exchangeOAuthCode({
+      provider: spec.oauth.provider,
+      tokenUrl: spec.oauth.tokenUrl,
+      clientId,
+      clientSecret,
+      redirectUri,
+      code,
+    })
+  } catch {
+    return fail(502, 'exchange_failed', 'The provider could not complete the token exchange. Start the connection again.')
+  }
 
   const label = jar.get('leads_oauth_label')?.value ?? spec.name
-  const connector = await one<{ id: string }>(
-    `insert into connectors (workspace_id, kind, label, status) values ($1,$2,$3,'active') returning id`,
-    [session.workspaceId, provider, label],
-  )
-  if (!connector) return fail(500, 'connector_failed', 'Could not create the connector.')
-
-  // one envelope, AAD bound to this workspace and this connector row
-  const blob = seal(JSON.stringify({ access_token: tokens.access_token ?? '', refresh_token: tokens.refresh_token ?? '' }), `${session.workspaceId}|${connector.id}`)
-  await one(
-    `insert into oauth_connections (workspace_id, connector_id, provider, scopes, sealed_blob, expires_at)
-     values ($1,$2,$3,$4,$5,$6)`,
-    [session.workspaceId, connector.id, spec.oauth.provider, spec.oauth.scopes.join(' '), blob, tokens.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null],
-  )
+  const connector = await tx(async (client) => {
+    const created = (await client.query(
+      `insert into connectors (workspace_id, kind, label, status) values ($1,$2,$3,'active') returning id`,
+      [session.workspaceId, provider, label],
+    )).rows[0] as { id: string } | undefined
+    if (!created) throw new Error('Could not create connector row.')
+    // One envelope, AAD bound to this workspace and connector row.
+    const blob = seal(JSON.stringify({ access_token: tokens.accessToken, refresh_token: tokens.refreshToken ?? '' }), `${session.workspaceId}|${created.id}`)
+    await client.query(
+      `insert into oauth_connections (workspace_id, connector_id, provider, scopes, sealed_blob, expires_at)
+       values ($1,$2,$3,$4,$5,$6)`,
+      [session.workspaceId, created.id, spec.oauth.provider, spec.oauth.scopes.join(' '), blob, tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : null],
+    )
+    return created
+  })
 
   jar.delete('leads_oauth')
   jar.delete('leads_oauth_label')
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'oauth.connected', target: connector.id, ip: clientIp(req), detail: { provider } })
+  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'oauth.connected', target: connector.id, ip, detail: { provider } })
 
   return Response.redirect(`${baseUrl(req)}/app?connected=${provider}`, 302)
 }

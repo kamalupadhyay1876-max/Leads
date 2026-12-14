@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject, safe } from '@/lib/http'
 import { blueprintFor } from '@/lib/blueprints'
 import { templateFor } from '@/lib/bot-templates'
 import { packFor } from '@/lib/starter-packs'
@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
  * One request does the whole setup: save the credentials, install the pack's automations, and
  * attach the bot. Anything missing is reported by name rather than failing the whole thing.
  */
-export async function POST(req: Request) {
+async function postSetup(req: Request) {
   const blocked = guard(req)
   if (blocked) return blocked
   const session = await getSession().catch(() => null)
@@ -28,7 +28,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `setup needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as {
     packId?: string
     credentials?: Record<string, string>
     channels?: string[]
@@ -97,3 +99,5 @@ export async function POST(req: Request) {
       : `Add ${pack.credentials.filter((key) => !saved.includes(key)).join(', ') || 'the remaining credentials'} under Settings to finish.`,
   }, { status: 201 })
 }
+
+export const POST = safe(postSetup)

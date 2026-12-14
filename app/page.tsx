@@ -36,7 +36,7 @@ export default function Home() {
         <h1 className="text-[40px] font-medium leading-[1.08] tracking-tight lg:text-[52px]">Every lead in one place, whatever it came from.</h1>
         <p className="mt-5 text-[17px] leading-relaxed text-ink2">Ads, forms, sheets and WhatsApp all land in one inbox with the source attached. Connect a channel once; after that you never chase a lead across three apps again.</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Start free</Link>
+          <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Create workspace</Link>
           <Link href="/login" className="rounded-xl border border-line px-5 py-3 text-[15px] text-ink">I have an account</Link>
         </div>
       </section>
@@ -46,7 +46,7 @@ export default function Home() {
           {rows.map(([name, blurb]) => <div key={name}><p className="text-[16px] font-medium">{name}</p><p className="mt-1 text-[14px] leading-relaxed text-ink2">{blurb}</p></div>)}
         </div>
       </section>
-      <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3"><p>LEads · Lead workspace · <Link href="/signup" className="underline">create a workspace</Link></p></footer>
+      <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3"><p className="flex flex-wrap items-center gap-4">LEads · Lead workspace <Link href="/signup" className="underline">Create a workspace</Link><Link href="/terms" className="underline">Terms</Link><Link href="/privacy" className="underline">Privacy</Link></p></footer>
     </main>
   )
 }

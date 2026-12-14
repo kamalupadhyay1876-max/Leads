@@ -1,79 +1,51 @@
-# Deploy to Railway — one service, nothing external
+# Deploy LEads to Railway with Supabase PostgreSQL
 
-The image carries Postgres, the schema and the app. You upload the repo, Railway builds it, and it
-runs. No Neon, no Supabase, no Redis, no mail provider, no environment variables you must invent.
+Recommended production shape: Railway runs the Next.js application; Supabase owns persistent PostgreSQL data. Do not attach a Railway database volume in this mode.
 
-## Steps
+## 1. Supabase database
 
-1. **Push this folder to a GitHub repo** (private is fine).
-2. **railway.app → New Project → Deploy from GitHub** → pick the repo.
-   Railway reads `railway.json`, builds the `Dockerfile`, and runs `./docker-entrypoint.sh`.
-3. **Add a volume** — the only manual step, and it matters:
-   service → **Variables/Settings → Volumes → New Volume → mount path `/data`**.
-   Without it, the database lives in the container's writable layer and is **lost on every redeploy**.
-4. Wait for the build. First boot takes 60–90 seconds: it initialises Postgres, creates the `leads`
-   database, applies `db/schema.sql`, then starts the app.
-5. Open **`/api/health`**. It must say:
-   ```json
-   { "ok": true, "database": "postgres", "encryption": "configured",
-     "storage": "bundled Postgres (data in /data)" }
-   ```
-6. Open `/signup`, create a workspace, add three leads by hand, then `/app/pipeline`.
+1. Open the Leads Supabase project and confirm it is healthy.
+2. Take or verify a restorable backup before changing the schema.
+3. Inspect the current tables and records. Do not drop old tables or recreate the project.
+4. Apply the reviewed, additive LEads schema migration. It adds missing app tables and columns, preserves existing records, and enables RLS on public tables.
+5. Verify the resulting tables, columns, indexes, and row counts before deploying the new application.
 
-## What happens on boot
+For Railway, use Supabase Connect → Session pooler (port 5432) when Railway requires IPv4. Copy the exact pooler host shown by Supabase; do not guess the aws-N host index. The shared-pooler username includes the project ref. Never commit the connection string or database password to GitHub.
 
-```
-docker-entrypoint.sh
- ├─ ENCRYPTION_KEY?      not set → generate 32 bytes, save to /data/encryption.key, chmod 600
- ├─ /data/pg empty?      → initdb, trust auth, listen on 127.0.0.1 only
- ├─ start Postgres       → wait until it accepts connections
- ├─ create db "leads"    → if missing
- ├─ APP_URL              → derived from RAILWAY_PUBLIC_DOMAIN if unset
- ├─ scripts/migrate.mjs  → applies db/schema.sql, retries 20× (idempotent)
- └─ next start -H 0.0.0.0 -p $PORT
-```
+## 2. Railway variables
 
-Nothing listens on Postgres from outside the container: it binds `127.0.0.1`, so the database is not
-reachable from the internet even though it shares the container.
+Set these on the Leads service in the production environment:
 
-## Environment variables
+| Variable | Value |
+| --- | --- |
+| DATABASE_URL | Supabase Session Pooler URI, with the exact host and username from Connect |
+| ENCRYPTION_KEY | Existing stable 32-byte base64 key; do not rotate it during deployment |
+| APP_URL | Canonical public Railway URL |
+| PLATFORM_ADMIN_EMAIL | Email of the existing platform owner account |
+| SCHEMA_MANAGED_EXTERNALLY | true after the Supabase migration is verified |
+| DATABASE_SSL_REJECT_UNAUTHORIZED | true |
 
-**None are required.** These are optional overrides:
+Keep the existing ENCRYPTION_KEY. Rotating it makes previously sealed credentials unreadable. Do not replace DATABASE_URL until the target Supabase project and connection have been verified.
 
-| Key | Default | Why you'd set it |
-| --- | --- | --- |
-| `ENCRYPTION_KEY` | generated into `/data/encryption.key` | to keep the key under your own control instead of on the volume |
-| `APP_URL` | `https://$RAILWAY_PUBLIC_DOMAIN` | if you put a custom domain in front |
-| `DATABASE_URL` | `postgresql://postgres@127.0.0.1:5432/leads` | to point at an external Postgres instead |
-| `RESEND_API_KEY` / `MAIL_WEBHOOK_URL` | unset | so password-reset emails actually send |
-| `GOOGLE_CLIENT_ID` / `META_APP_ID` … | unset | to enable the OAuth connectors |
+Optional integrations (REDIS_URL, RESEND_API_KEY, Google, Meta, WhatsApp) can be added later. The app reports missing integrations rather than pretending they are configured.
 
-## The trade-off, stated plainly
+## 3. GitHub and Railway source
 
-One container running the app and its database is the right shape for **one business, one deploy**,
-which is what this is sold as. It is not right for horizontal scaling:
+Connect Railway service Leads to kamalupadhyay1876-max/Leads, branch main. Keep one application replica unless the database connection and rate-limit strategy are explicitly designed for horizontal scaling. Railway should build the application from the repository and deploy the latest green commit.
 
-- **One replica only.** Two replicas would each start their own Postgres on the same volume and
-  corrupt it. `railway.json` pins `numReplicas: 1`.
-- **Backups are yours.** Take volume snapshots, or run `pg_dump` on a schedule. There is no managed
-  point-in-time recovery.
-- **Upgrades need a restart window.** Postgres restarts with the container.
+## 4. First deployment verification
 
-If a client outgrows that, move the database to a managed instance and set `DATABASE_URL` — the code
-already prefers it over the bundled one, and `storage` in `/api/health` will say so.
+Check:
 
-## Restore and inspect
+- /api/health: PostgreSQL reachable, encryption configured, database role not superuser.
+- /signup and /login: existing account signs in; no duplicate account is created.
+- /app: existing workspace and lead records are visible.
+- /app/pipeline: stage updates persist after refresh.
+- /app/reports: report totals match the database.
+- Platform console: only the configured platform-admin account has access.
 
-```bash
-# shell into the running service
-railway run sh
-su-exec postgres psql -U postgres -d leads -c '\dt'
-```
+Run repository CI and the production audit after deployment. A green build alone does not prove database compatibility.
 
-## If the build fails
+## 5. Rollback
 
-- **`apk add postgresql` fails** → the base image moved; pin `node:20-alpine` in the Dockerfile.
-- **Health stays red** → open the deploy logs. `[migrate] attempt n/20 failed` means Postgres did not
-  come up; usually the volume is not mounted at `/data`, so initdb had nowhere to write.
-- **`ok:false, database:"not configured"`** → the entrypoint did not run. Check that the service's
-  start command is `./docker-entrypoint.sh` and not `npm run start`.
+If the new application fails, roll back the Railway deployment to the previous successful release. Keep the database migration additive and forward-compatible; do not restore an old database snapshot over live data unless a verified recovery is required.

@@ -54,22 +54,26 @@ export async function POST(req: Request) {
   const existing = await q(`select id from workflows where workspace_id = $1 and name = $2`, [session.workspaceId, blueprint.name])
   if (existing.length > 0) return fail(409, 'already_installed', 'That one is already in your automations.')
 
-  const created = await q<{ id: string }>(
-    `insert into workflows (workspace_id, name, graph, enabled, created_by) values ($1,$2,$3,true,$4) returning id`,
-    [session.workspaceId, blueprint.name, JSON.stringify(blueprint.graph), session.userId],
-  )
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'workflow.created', target: created[0]?.id ?? null, ip: clientIp(req), detail: { blueprint: blueprint.id } })
-
   const settings = await listSettings(session.workspaceId)
   const have = new Set<string>(settings.filter((item) => item.source !== 'missing').map((item) => item.key))
   const missing = blueprint.needs.filter((key) => !have.has(key))
+  // Never activate a workflow that cannot run safely yet. Missing provider credentials or
+  // a required user-supplied endpoint leave it installed but disabled until the owner configures it.
+  const enabled = missing.length === 0 && !blueprint.needsConfig
+
+  const created = await q<{ id: string }>(
+    `insert into workflows (workspace_id, name, graph, enabled, created_by) values ($1,$2,$3,$4,$5) returning id`,
+    [session.workspaceId, blueprint.name, JSON.stringify(blueprint.graph), enabled, session.userId],
+  )
+  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'workflow.created', target: created[0]?.id ?? null, ip: clientIp(req), detail: { blueprint: blueprint.id, enabled, missing } })
 
   return json({
     ok: true,
     id: created[0]?.id,
     missing,
-    note: missing.length === 0
-      ? 'Installed and live. It runs on the next matching event.'
-      : `Installed, but paused in practice: add ${missing.join(', ')} under Settings → Credentials and it starts working immediately.`,
+    enabled,
+    note: enabled
+      ? 'Installed and enabled. It runs on the next matching event.'
+      : `Installed safely but left disabled. Add ${missing.length ? missing.join(', ') : 'the required endpoint/configuration'} under Settings, then enable it when ready.`,
   }, { status: 201 })
 }

@@ -47,7 +47,7 @@ check('case-insensitive placeholders', render('Hi {{NAME}}', lead) === 'Hi Rohit
 
 // every shipped blueprint must be installable, or the library hands out broken workflows
 const { BLUEPRINTS } = await import('./.blueprints.mjs')
-check('there are at least 36 blueprints after the 20-template expansion', BLUEPRINTS.length >= 36, String(BLUEPRINTS.length))
+check('there are at least 57 ready-to-install blueprints', BLUEPRINTS.length >= 57, String(BLUEPRINTS.length))
 const addedBlueprintIds = ['ai-intent-brief','ai-qualification-brief','ai-next-action','ai-reply-draft','ai-call-brief','ai-objection-coach','ai-loss-review','ai-win-handoff','new-lead-app-alert','high-value-app-alert','facebook-lead-alert','instagram-lead-alert','email-contact-ready','phone-contact-ready','qualified-stage-alert','won-deal-alert','lost-deal-review-alert','won-payment-link','qualified-whatsapp-confirm','won-telegram-alert']
 check('all 20 newly added blueprint ids exist', addedBlueprintIds.every((id) => BLUEPRINTS.some((b) => b.id === id)))
 check('blueprint ids are unique', new Set(BLUEPRINTS.map((b) => b.id)).size === BLUEPRINTS.length)
@@ -80,5 +80,6 @@ for (const blueprint of BLUEPRINTS) {
   check(`blueprint "${blueprint.id}" declares needsConfig if its URL is empty`, empty.length === 0 || blueprint.needsConfig === true)
 }
 
+check('all 21 additional blueprint ids exist', ["ai-lead-score","ai-objection-coach","ai-call-prep","ai-followup-subject","ai-win-loss-insight","ai-next-best-action","ai-duplicate-review","ai-source-insight","new-lead-team-alert","qualified-team-alert","won-team-alert","lost-team-alert","high-value-owner-alert","phone-missing-alert","email-missing-alert","meta-source-alert","won-whatsapp-confirm","qualified-email-next-step","lost-whatsapp-feedback","lead-stage-new-reminder","large-deal-slack-alert"].every((id) => BLUEPRINTS.some((b) => b.id === id)))
 console.log(`\nPASS ${pass}  FAIL ${fail}\n`)
 process.exit(fail === 0 ? 0 : 1)

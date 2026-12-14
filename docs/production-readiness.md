@@ -80,3 +80,11 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 - Do not rotate `ENCRYPTION_KEY` casually: existing encrypted connector/TOTP values may become unreadable. Use a planned migration/re-encryption procedure.
 - Do not increase replicas until shared Redis rate limiting and database pool capacity are reviewed.
 - A green CI build is not a penetration test, backup restore drill, or proof of zero vulnerabilities.
+
+
+## Prebuilt automation expansion (PR #61)
+
+- 57 workflow blueprints are included in the current candidate catalogue: 36 existing recipes plus 21 additional sales/AI-assisted recipes.
+- The additional AI-assisted recipes write reviewable notes/drafts; they are not autonomous tool-using agents and do not send AI-generated text to customers.
+- New blueprints with missing credentials or required configuration are installed disabled. Owners must configure the provider and explicitly enable them.
+- Messaging recipes require the workspace's own provider credentials and valid customer consent. Do not enable outbound contact without checking applicable channel rules.

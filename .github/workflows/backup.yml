@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   backup:
+    if: ${{ vars.BACKUP_ENABLED == 'true' }}
     name: Dump, upload and verify private R2 backup
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-const buildDir = join(process.cwd(), '.next', 'static')
+const buildDir = join(process.cwd(), '.next')
 const publicDir = join(process.cwd(), 'public')
 
 function collectCss(directory) {
@@ -14,7 +14,7 @@ function collectCss(directory) {
 
 const files = collectCss(buildDir).sort()
 if (files.length === 0) {
-  throw new Error('Next.js produced no CSS assets under .next/static; refusing to deploy an unstyled LEads application.')
+  throw new Error('Next.js produced no CSS assets anywhere under .next; refusing to deploy an unstyled LEads application.')
 }
 
 mkdirSync(publicDir, { recursive: true })

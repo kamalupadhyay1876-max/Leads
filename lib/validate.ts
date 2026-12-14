@@ -72,3 +72,10 @@ export const joinSchema = z.object({ token: z.string().trim().min(10).max(200) }
 
 /** The inbound webhook accepts loose shapes; we map what we can and keep the rest in payload. */
 export const hookSchema = z.record(z.string(), z.unknown())
+
+export const setupSchema = z.object({
+  packId: z.string().trim().min(1).max(80).optional(),
+  credentials: z.record(z.string(), z.string().max(8192)).optional(),
+  channels: z.array(z.string().max(40)).max(20).optional(),
+  botChannel: z.enum(['instagram', 'whatsapp']).optional(),
+})

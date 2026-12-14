@@ -44,6 +44,15 @@ export function middleware(request: NextRequest) {
   headers.set('content-security-policy', csp)
 
   const response = NextResponse.next({ request: { headers } })
+  if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
+    response.headers.set('x-leads-middleware-pass', '1')
+    console.info('[route-diagnostic] middleware-response', {
+      pathname,
+      status: response.status,
+      location: response.headers.get('location'),
+      next: response.headers.get('x-middleware-next'),
+    })
+  }
   response.headers.set('content-security-policy', csp)
   return response
 }

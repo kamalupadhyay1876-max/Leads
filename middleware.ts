@@ -10,6 +10,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
+    const internalHeaders = [
+      'x-middleware-rewrite', 'x-middleware-redirect', 'x-middleware-next',
+      'x-middleware-subrequest', 'x-invoke-path', 'x-invoke-query',
+      'x-now-route-matches', 'x-nextjs-matched-path',
+    ]
     console.info('[route-diagnostic] middleware-pass', {
       pathname,
       method: request.method,
@@ -18,6 +23,7 @@ export function middleware(request: NextRequest) {
       forwardedProto: request.headers.get('x-forwarded-proto'),
       originalUrl: request.headers.get('x-original-url'),
       rewriteUrl: request.headers.get('x-rewrite-url'),
+      internalHeaders: Object.fromEntries(internalHeaders.map((name) => [name, request.headers.get(name)])),
     })
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
@@ -47,6 +53,7 @@ export function middleware(request: NextRequest) {
   ].join('; ')
 
   const headers = new Headers(request.headers)
+  headers.set('x-leads-original-path', pathname)
   headers.set('x-nonce', nonce)
   headers.set('content-security-policy', csp)
 

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import { getSession } from '@/lib/auth'
 import { hasDb, one, databaseErrorSummary } from '@/lib/db'
 import { AppShell } from '@/components/app-shell'
@@ -9,7 +10,12 @@ export const metadata: Metadata = { title: 'Workspace', robots: { index: false, 
 export const dynamic = 'force-dynamic'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  console.info('[route-diagnostic] workspace-layout-render')
+  const requestHeaders = await headers()
+  console.info('[route-diagnostic] workspace-layout-render', {
+    originalPath: requestHeaders.get('x-leads-original-path'),
+    host: requestHeaders.get('host'),
+    middlewareRewrite: requestHeaders.get('x-middleware-rewrite'),
+  })
   // Authorize in the data layer, not in middleware: CVE-2025-29927 bypassed middleware-only checks.
   let session = null
   let sessionCheckFailed = false

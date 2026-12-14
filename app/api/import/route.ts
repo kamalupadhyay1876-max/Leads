@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { one, q } from '@/lib/db'
-import { clientIp, fail, guard, json } from '@/lib/http'
+import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 import { leadQuota } from '@/lib/limits'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +26,9 @@ export async function POST(req: Request) {
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
 
-  const body = (await req.json().catch(() => null)) as { csv?: string; connectorId?: string } | null
+  const parsedBody = await readJsonObject(req, 450 * 1024)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { csv?: string; connectorId?: string }
   const csv = body?.csv?.trim()
   if (!csv) return fail(422, 'empty', 'Paste a CSV first.')
   if (csv.length > 400_000) return fail(413, 'too_large', 'Keep it under 400 KB per import.')

@@ -42,6 +42,13 @@ check('OAuth callbacks use the shared rate limiter', read('app/api/oauth/[provid
 check('API key creation is rate limited', read('app/api/apikeys/route.ts').includes("limit(`apikey-create:${session.userId}`"))
 check('invite acceptance is rate limited', read('app/api/join/route.ts').includes("limit(`invite-accept:${session.userId}`"))
 check('bot provisioning is rate limited', read('app/api/bots/route.ts').includes("limit(`bot-provision:${session.workspaceId}`"))
+check('OAuth token exchange uses provider-specific secure transport', read('app/api/oauth/[provider]/route.ts').includes('exchangeOAuthCode') && read('lib/oauth.ts').includes("method: 'POST'") && read('lib/oauth.ts').includes("method: 'GET'"))
+check('OAuth token persistence is atomic', read('app/api/oauth/[provider]/route.ts').includes('const connector = await tx('))
+check('Meta app secret is not sent in a URL', !read('app/api/bots/route.ts').includes('access_token=${appId}|') && read('app/api/bots/route.ts').includes('Authorization: `Bearer ${appId}|${appSecret}`'))
+check('Meta webhook subscription requests have a timeout', read('lib/meta-provision.ts').includes('AbortSignal.timeout(10_000)'))
+check('API key labels are schema-validated', read('app/api/apikeys/route.ts').includes('z.object({ label: z.string().trim().min(1).max(40).optional() })'))
+check('invite token type and length are validated', read('app/api/join/route.ts').includes('body.token.length > 200'))
+check('OAuth exchange regression tests are part of npm test', read('package.json').includes('test:oauth'))
 
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))

@@ -250,7 +250,6 @@ create index if not exists connectors_hook_idx on connectors (hook_key);
 create index if not exists sessions_token_idx on sessions (token_hash);
 create index if not exists sessions_user_idx on sessions (user_id);
 create index if not exists memberships_user_idx on memberships (user_id);
-create index if not exists audit_ws_created_idx on audit_log (workspace_id, created_at desc);
 create index if not exists app_settings_ws_idx on app_settings (workspace_id);
 
 -- ── orchestration: workflows, runs, and the agents they call ──────────────

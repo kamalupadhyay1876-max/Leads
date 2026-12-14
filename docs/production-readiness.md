@@ -9,15 +9,16 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P0 | Bounded request-body parsing across API routes | Done — PR #35 merged and deployed | CI tests/build/smoke audit passed on merge commit |
 | P0 | Redis atomic limiter and fail-closed behavior when configured | Done in code — PR #35 deployed | Unit/security tests pass; Redis provider still not configured |
 | P0 | Encrypt TOTP secrets and harden CSV import/export | Done in code — PR #35 deployed | Regression tests pass; authenticated MFA/import flows still require live test |
-| P0 | Correct OAuth exchange transport, atomic persistence and rate limits on sensitive actions | In PR #37 | OAuth mock tests pass; live Google/Meta sandbox callback still needs owner credentials |
-| P1 | Move Meta app-secret probe out of query strings and upgrade Graph API to v27.0 | In PR #37 | Static regression checks pass; real Meta sandbox verification still required |
-| P1 | Correct production/security documentation | In PR #36 | CI and deployment must pass |
-| P1 | Remove public route-probe artifact | In PR #36 | `GET /route-probe.txt` must return 404 after deployment |
-| P1 | Add first-party favicon | In PR #36 | `GET /favicon.svg` returns 200; no favicon 404s |
+| P0 | Correct OAuth exchange transport, atomic persistence and rate limits on sensitive actions | Done — PR #37 merged and deployed | OAuth mock tests pass; live Google/Meta sandbox callback still needs owner credentials |
+| P1 | Move Meta app-secret probe out of query strings and upgrade Graph API to v27.0 | Done — PR #37 merged and deployed | Static regression checks pass; real Meta sandbox verification still required |
+| P1 | Correct production/security documentation | Done — PR #36 merged and deployed | Live documentation and deployment verified |
+| P1 | Remove public route-probe artifact | Done — PR #36 merged and deployed | Live `GET /route-probe.txt` returns 404 |
+| P1 | Add first-party favicon | Done — PR #36 merged and deployed | Live `/favicon.svg` returns 200; `/favicon.ico` redirects with 308 |
 | P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
-| P1 | Automated private R2 backup | Workflow implemented; owner secrets and bucket setup pending | Daily workflow uploads a TLS-verified public-schema dump, downloads and verifies the remote copy |
+| P1 | Automated private R2 backup | Implemented in PR #38; CI/deploy and owner setup pending | Daily workflow uploads a TLS-verified public-schema dump, downloads and verifies the remote copy |
 | P1 | Database isolated restore drill | Not yet complete | Restore a real backup into a separate database; record recovery time and steps |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
+| P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
 | P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
 | P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
@@ -32,20 +33,21 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 - **Email — Resend Free:** currently advertises 3,000 transactional emails/month, capped at 100/day, with up to 3 domains. A sending domain must be verified. LEads needs `RESEND_API_KEY` and a verified `MAIL_FROM` address. See [Resend pricing](https://resend.com/pricing).
 - **Shared rate-limit store — Upstash Redis Free:** currently advertises one free database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth. LEads uses the Redis REST endpoint with `REDIS_URL` and optional `REDIS_TOKEN`; the endpoint must support `EVAL`. See [Upstash Redis pricing](https://upstash.com/pricing/redis).
-- **Off-site backup target — Cloudflare R2 Standard:** currently includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. This is a storage target, not a turnkey backup service; credentials, encryption, retention and restore testing still need to be implemented. See [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+- **Off-site backup target — Cloudflare R2 Standard:** currently includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. PR #38 adds the backup workflow; credentials, retention and a full restore drill remain owner tasks. R2 encrypts stored objects at rest with AES-256 and protects transfer with TLS. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [R2 data security](https://developers.cloudflare.com/r2/reference/data-security/).
 - **Database backup constraint — Supabase Free:** automatic backups and PITR are not included. Manual exports through Supabase CLI are available; do not claim automated recovery until an independent scheduled backup and restore are proven. See [Supabase Free backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups) and [backup docs](https://supabase.com/docs/guides/platform/backups).
 
 ## Safe execution order
 
-1. Merge and deploy PR #36 only after both CI workflows pass.
-2. Verify the deployed release: health endpoint, root/login/signup, favicon and removal of the probe file. Confirm no new 5xx in Railway logs.
-3. Set the password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
-4. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
-4. Make the repository private before placing any customer-related deployment artefacts or test evidence in GitHub.
-5. Configure an encrypted off-site backup target, schedule exports, and restore into a separate Supabase project/database before relying on it.
-6. Add Upstash Redis before enabling multiple app replicas. Test Redis outage and ensure protected requests fail closed.
-7. Run authenticated two-workspace E2E and adversarial authorization tests with disposable accounts. Clean all test records afterward.
-8. Add monitoring and run representative load/soak tests before opening wider customer access.
+1. PR #36 and PR #37 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404.
+2. Complete PR #38 CI review, merge it, deploy it, and verify the backup workflow is present but disabled until owner setup.
+3. Set a password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
+4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.
+5. Make the GitHub repository private and enable main-branch protection with required CI checks.
+6. Create a private R2 bucket, add the required GitHub Actions secrets, set `BACKUP_ENABLED=true`, run one backup and verify the remote object.
+7. Restore a real backup into a separate Supabase database; record recovery time and re-run tenant-isolation checks.
+8. Configure Upstash Redis before enabling multiple app replicas. Test Redis outage and ensure protected requests fail closed.
+9. Run authenticated two-workspace E2E and adversarial authorization tests with disposable accounts. Clean all test records afterward.
+10. Add monitoring and run representative load/soak tests before opening wider customer access.
 
 ## Hard safety rules
 

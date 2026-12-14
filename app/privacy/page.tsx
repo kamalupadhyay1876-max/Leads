@@ -1,31 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-
-export const metadata: Metadata = { title: 'Privacy', description: 'What LEads stores, who can see it, and how to have it removed.' }
-
+export const metadata: Metadata = { title: 'Privacy Policy', description: 'How LEads handles account, workspace and lead information.' }
 const sections = [
-  ['Data we store', 'Account details such as your name and email, a scrypt password hash, lead records you import or receive, workspace membership, audit events and connector configuration. Connector OAuth tokens are encrypted with AES-256-GCM.'],
-  ['Workspace access', 'Workspace members access records according to their assigned role. Server-side routes scope data to the signed-in workspace. The service operator has infrastructure and database administration access and may access data when needed to operate, secure or support the service.'],
-  ['Where it is processed', 'The hosted application runs on Railway. Workspace data is stored in the service operator’s Supabase-managed PostgreSQL database; customers do not connect or control their own database in this hosted deployment. Railway processes application and operational logs.'],
-  ['Other providers', 'Resend email delivery and Upstash Redis are not currently configured. The Cloudflare R2 backup workflow is implemented but remains disabled until the operator configures it. When enabled, GitHub Actions processes a temporary public-schema database dump and stores the backup in a private R2 bucket.'],
-  ['Analytics', 'No analytics pixels, advertising trackers or session-recording service are currently deployed.'],
-  ['Deletion and retention', 'You can delete individual leads and connector credentials. Full workspace deletion is not currently self-service. Backup copies may remain until the configured retention period expires; the off-site backup workflow is not active yet.'],
-  ['Contact and pilot status', 'This deployment is a controlled pilot and does not yet have a monitored privacy/support contact address. Do not submit real prospect or customer personal data until the operator publishes a contact channel, final retention terms and a data-processing agreement.'],
+['Information processed','Depending on use, LEads processes account name and email, password hashes, session/security events, workspace and membership records, lead details submitted (such as name, phone, email, company, notes and deal value), connector settings, encrypted provider credentials, workflow configuration, audit events and operational logs. Do not submit highly sensitive personal data.'],
+['Purposes','Information is used to create and secure accounts; provide lead, workspace, connector and automation features; authenticate members and enforce roles; prevent abuse; troubleshoot failures; maintain audit records; and operate service reliability.'],
+['Workspace visibility','Workspace members may access records according to assigned roles and product permissions. The service uses server-side workspace authorization. The operator also has infrastructure and database administration access and may access data when reasonably needed to operate, secure or support the service.'],
+['Hosting and providers','This hosted deployment runs on Railway and stores application records in an operator-managed Supabase PostgreSQL database. Railway may process application and infrastructure logs; Supabase provides database hosting. When you connect Google, Meta, WhatsApp or another external provider, that provider processes information under its own terms and privacy notice. Optional notification channels receive information only when configured.'],
+['Email and tracking','Transactional email delivery is disabled. Signup does not require email verification, and password-reset emails cannot currently be sent. LEads does not currently deploy advertising pixels, analytics trackers or session-recording tools. Hosting providers may still generate operational logs.'],
+['Security','Passwords are stored as salted scrypt hashes. Connector credentials are encrypted before storage. Sessions use protected cookies and server-side authorization. These controls reduce risk but cannot guarantee absolute security.'],
+['Retention, export and deletion','Records are retained while needed to provide the service, meet security/audit needs or comply with law. Lead export and deletion of individual leads and connector credentials are available. Full workspace deletion and deletion from backup copies are not currently self-service. Off-site backups are not active until separately configured by the operator. Keep independent copies of important records.'],
+['Your requests','Workspace owners should handle requests from their leads and team members, including access, correction, deletion and opt-out requests. A monitored privacy contact and formal request-handling workflow have not yet been published for this pilot.'],
+['Children and sensitive data','LEads is a business tool and is not designed for children. Do not submit children’s information or sensitive categories such as health, biometric, financial-account or government-ID data.'],
+['Operator identity and changes','The legal entity name, registered address and monitored privacy contact have not yet been published. This pilot notice is not a completed enterprise privacy notice or data-processing agreement. A full privacy review, subprocessor list, retention schedule and contact channel are required before commercial onboarding.']
 ]
-
-export default function PrivacyPage() {
-  return (
-    <main className="mx-auto w-full max-w-[680px] px-6 py-16">
-      <Link href="/" className="text-[13px] text-ink3 hover:text-ink">LEads</Link>
-      <h1 className="mt-4 text-[30px] font-medium tracking-tight">Privacy</h1>
-      <div className="mt-10 space-y-8">
-        {sections.map(([title, body]) => (
-          <section key={title}>
-            <h2 className="text-[15px] font-medium">{title}</h2>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink2">{body}</p>
-          </section>
-        ))}
-      </div>
-    </main>
-  )
-}
+export default function PrivacyPage(){return <main className="mx-auto w-full max-w-[760px] px-6 py-12 sm:py-16"><Link href="/" className="text-[13px] text-ink3 hover:text-ink">LEads</Link><h1 className="mt-4 text-[30px] font-medium tracking-tight">Privacy Policy</h1><p className="mt-2 text-[12px] text-ink3">Last reviewed: 14 December 2026 · Hosted pilot</p><p className="mt-6 text-[14px] leading-relaxed text-ink2">This notice describes current data handling in the hosted pilot. It is not a substitute for jurisdiction-specific legal review.</p><div className="mt-9 space-y-7">{sections.map(([title,body])=><section key={title}><h2 className="text-[15px] font-medium">{title}</h2><p className="mt-1.5 text-[14px] leading-relaxed text-ink2">{body}</p></section>)}</div><p className="mt-10 border-t border-line pt-5 text-[13px] text-ink3"><Link href="/terms" className="underline">Terms of Service</Link> · <Link href="/signup" className="underline">Create a workspace</Link></p></main>}

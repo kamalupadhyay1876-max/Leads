@@ -70,27 +70,6 @@ jobs:
       - name: Build production application
         run: npm run build
 
-      - name: Diagnose compiled CSS assets and App Router manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "CSS files:"
-          find .next -type f -name '*.css' -printf '%p (%s bytes)\\n' | sort || true
-          echo "App Router server files:"
-          find .next/server/app -maxdepth 2 -type f | sort | head -80 || true
-          echo "CSS hash references in server output:"
-          grep -R -n -F "$(find .next -type f -name '*.css' -printf '%f\\n' | head -1)" .next/server 2>/dev/null | head -80 || true
-          echo "App build manifest:"
-          node - <<'NODE'
-          const fs = require('node:fs')
-          for (const file of ['.next/server/app-build-manifest.json', '.next/build-manifest.json']) {
-            console.log('--- ' + file + ' ---')
-            if (!fs.existsSync(file)) { console.log('MISSING'); continue }
-            const data = JSON.parse(fs.readFileSync(file, 'utf8'))
-            console.log(JSON.stringify(data, null, 2).slice(0, 12000))
-          }
-          NODE
-
       - name: Start production server and run security smoke audit
         shell: bash
         run: |

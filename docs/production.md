@@ -28,9 +28,9 @@ This document reflects the current implementation. Re-run the checks after every
    - Or use a trusted HTTPS mail relay via `MAIL_WEBHOOK_URL`.
 2. Set `APP_URL` to the exact HTTPS production origin.
 3. Test signup, mailbox verification, login, password reset, session revocation and MFA using a disposable test account.
-4. Set a unique password for the provisioned `leads_runtime_login` role in Supabase SQL Editor (never paste it into chat or a GitHub issue):
+4. Use the existing `leads_runtime_login` password already stored in your password manager. A password hash is already present in Supabase; do **not** rotate it again if you still have the original value. Only if it was never saved or is irretrievably lost, set a new unique password once in Supabase SQL Editor and store it immediately (never paste it into chat or a GitHub issue):
    ```sql
-   ALTER ROLE leads_runtime_login WITH PASSWORD '<unique password from your password manager>';
+   ALTER ROLE leads_runtime_login WITH PASSWORD '<new unique password from your password manager>';
    ```
    Then add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using this format (replace only the password):
    `postgresql://leads_runtime_login.qczicmuuwctjslhukrbi:<PASSWORD>@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require`

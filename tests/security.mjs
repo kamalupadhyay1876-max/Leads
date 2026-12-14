@@ -106,6 +106,8 @@ check('password reset never returns a token to unauthenticated callers', !read('
 check('generic webhooks use pinned public HTTPS egress', read('lib/orchestrator.ts').includes('postJsonHttps(action.url') && read('lib/outbound.ts').includes('lookup(hostname'))
 check('Slack webhooks are restricted to official endpoints', read('lib/orchestrator.ts').includes("allowedHosts: ['hooks.slack.com', 'hooks.slack-gov.com']"))
 check('rate limiting uses Railway edge-overwritten X-Real-IP without an untrusted XFF fallback', read('lib/http.ts').includes("req.headers.get('x-real-ip')") && !read('lib/http.ts').includes('x-forwarded-for'))
+check('workflow sweep uses a 256-bit constant-time secret check', read('app/api/workflows/sweep/route.ts').includes('timingSafeEqual(secret, expected)') && read('app/api/workflows/sweep/route.ts').includes('expected.length >= 32'))
+check('workflow sweep is rate limited and does not echo caller IP', read('app/api/workflows/sweep/route.ts').includes("limit(`workflow-sweep:${ip}`") && !read('app/api/workflows/sweep/route.ts').includes('at: clientIp(req)'))
 check('robots.txt and sitemap.xml read APP_URL at runtime, not a build-time localhost fallback', read('app/robots.ts').includes("export const dynamic = 'force-dynamic'") && read('app/sitemap.ts').includes("export const dynamic = 'force-dynamic'"))
 check('MFA recovery codes are consumed atomically', read('app/api/auth/route.ts').includes('update recovery_codes set used_at = now()') && read('app/api/auth/route.ts').includes('returning id'))
 check('auth routes use a JSON-safe exception boundary', read('app/api/auth/route.ts').includes('export const POST = safe(postAuth)') && read('app/api/auth/route.ts').includes('export const GET = safe(getAuth)'))

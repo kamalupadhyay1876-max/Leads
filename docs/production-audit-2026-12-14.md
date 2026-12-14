@@ -2,8 +2,8 @@
 
 ## Executive assessment
 
-**Current live production-readiness estimate: 7.5/10.**  
-**Code and engineering foundation estimate: 8.2/10.**
+**Current live production-readiness estimate: 7.6/10.**  
+**Code and engineering foundation estimate: 8.4/10.**
 
 These are engineering assessments, not an independent certification. The live app is healthy, and several high-risk implementation defects have been corrected. It is still a controlled pilot, not a fully verified commercial SaaS.
 
@@ -14,16 +14,17 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `fca444d6c6aee2e6b95f9df48bed0367e5a06d08` (PR #43 merged and deployed).
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `344f44baecfa9917034704c7d2ba7a79f7cc108e` (PR #46 merged and deployed).
 
 Latest main CI passed:
+- Full-history Gitleaks: 686 commits scanned, no unallowlisted leaks found.
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 102 passed, 0 failed.
+- Source-level security assertions: 104 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
 - TypeScript, production build and production-server smoke audit passed.
 
-This review is not a full-history secret scan, independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
+This review includes a full-history Gitleaks scan across 686 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
 
 ## Scorecard
 
@@ -83,12 +84,17 @@ This review is not a full-history secret scan, independent penetration test, aut
 - Done — merged and deployed. The login page hides signup/password-reset links while email is unavailable, and the forgot-password page shows a clear pause notice instead of an unusable form.
 - Existing login remains available; the reset API remains enumeration-safe and does not create reset tokens without a working mail transport.
 
+### PR #46 — full-history secret scanning
+- Done — merged and deployed. CI downloads the MIT-licensed Gitleaks CLI, verifies its SHA-256 digest and scans all refs/full Git history.
+- Scan covered 686 commits and reported no leaks after one exact fingerprint allowlist for the public RFC 6238 TOTP test vector in an old test commit. The current test file no longer contains the encoded literal.
+- The allowlist is one fingerprint only; no broad path/rule suppression.
+
 ## Live production checks
 
 | Check | Observed result |
 |---|---|
 | Railway deployment | Success on commit `fca444d` |
-| `GET /api/health` | HTTP 200; PostgreSQL connected |
+| `GET /api/health` | HTTP 200; PostgreSQL connected; sampled latency about 2.18 seconds |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
 | `GET /route-probe.txt` | HTTP 404 |
@@ -97,6 +103,7 @@ This review is not a full-history secret scan, independent penetration test, aut
 | Privacy and Terms | Updated pilot notices served successfully |
 | Homepage/signup gate | Homepage says signups paused; `/signup` shows the pause notice; no unusable form is shown |
 | Login/reset gate | `/login` explains signup/reset pause; `/forgot` shows the pause notice; sign-in remains available |
+| Homepage SEO | Crawler still reports `noindex,nofollow` on the Railway homepage despite source metadata declaring index/follow |
 | Sampled server errors | No confirmed 5xx in the inspected sample; some 499 client-aborted requests |
 
 The cold health probe took about 2.4 seconds in one sample. This is not proof of a slow SQL query; it needs connection-pool and cold-start profiling. The app should not scale replicas until Redis and database connection capacity are ready.

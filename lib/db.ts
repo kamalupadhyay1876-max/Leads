@@ -1,6 +1,24 @@
 import { Pool } from 'pg'
 
 const url = process.env.DATABASE_URL
+
+/** Safe diagnostics for PostgreSQL failures. Never log connection strings or credentials. */
+export function databaseErrorSummary(error: unknown) {
+  const value = error && typeof error === 'object' ? error as Record<string, unknown> : {}
+  const rawMessage = typeof value.message === 'string' ? value.message : String(error)
+  return {
+    name: typeof value.name === 'string' ? value.name : 'Error',
+    code: typeof value.code === 'string' ? value.code : undefined,
+    errno: typeof value.errno === 'string' || typeof value.errno === 'number' ? value.errno : undefined,
+    syscall: typeof value.syscall === 'string' ? value.syscall : undefined,
+    hostname: typeof value.hostname === 'string' ? value.hostname : undefined,
+    port: typeof value.port === 'number' || typeof value.port === 'string' ? value.port : undefined,
+    message: rawMessage
+      .replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi, 'postgres://[redacted]')
+      .replace(/password\\s*=\\s*[^\\s,;]+/gi, 'password=[redacted]')
+      .slice(0, 300),
+  }
+}
 const g = globalThis as unknown as { __leadsPool?: Pool; __leadsSchema?: Promise<void> }
 
 export function pool(): Pool {

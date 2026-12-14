@@ -33,10 +33,18 @@ export async function POST(req: Request) {
     const generic = { ok: true, note: 'If that address has an account, a reset link is on its way.' }
     if (!user) return json(generic)
 
+    // Never mint or expose a reset token unless a delivery channel is configured.
+    // Returning the link here would let any unauthenticated caller take over an account.
+    if (!canSend()) {
+      await audit({ actor: user.email, action: 'auth.reset_delivery_unavailable', ip })
+      return json(generic)
+    }
+
     const token = newToken()
+    const tokenHash = hashToken(token)
     await q(
       `insert into password_resets (user_id, token_hash, expires_at, ip) values ($1,$2, now() + interval '30 minutes', $3)`,
-      [user.id, hashToken(token), ip.slice(0, 60)],
+      [user.id, tokenHash, ip.slice(0, 60)],
     )
     const base = process.env.APP_URL ?? new URL(req.url).origin
     const link = `${base}/reset?token=${token}`
@@ -45,10 +53,15 @@ export async function POST(req: Request) {
       subject: 'Reset your LEads password',
       text: `Someone asked to reset the password for this address.\n\n${link}\n\nThe link works once and expires in 30 minutes. If this was not you, ignore this email — nothing changes.`,
     })
-    await audit({ actor: user.email, action: 'auth.login_failed', ip, detail: { resetRequested: true, sent: sent.ok } })
-
-    // If mail is not configured, the operator needs the link; the user still gets the generic answer.
-    if (!canSend()) return json({ ...generic, operatorNote: `No mail transport configured. Link: ${link}` })
+    if (!sent.ok) {
+      await q(`update password_resets set used_at = now() where token_hash = $1 and used_at is null`, [tokenHash])
+    }
+    await audit({
+      actor: user.email,
+      action: sent.ok ? 'auth.reset_requested' : 'auth.reset_delivery_failed',
+      ip,
+      detail: { delivered: sent.ok, via: sent.via },
+    })
     return json(generic)
   }
 

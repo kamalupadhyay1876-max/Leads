@@ -9,7 +9,7 @@ Written to be checked, not admired. Each line names the control, where it lives,
 | Passwords hashed with scrypt (N=32768, r=8, p=1), 16-byte salt per user | `lib/crypto.ts` | audit: round-trip, wrong password, salted, no plaintext |
 | Hash records its parameters so cost can be raised later | `lib/crypto.ts` | audit: parameter prefix present |
 | Login does the same work whether or not the email exists | `app/api/auth/route.ts` | constant dummy verify on miss |
-| Login failures rate limited and audited | `app/api/auth/route.ts` | 10 per 10 min per IP |
+| Login failures rate limited and audited | `app/api/auth/route.ts` | IP-wide and hashed-account buckets; memory fallback unless Redis is configured |
 
 ## Sessions
 
@@ -42,7 +42,7 @@ The one cross-tenant risk in a token product is a ciphertext moved between rows.
 - Every body is parsed with Zod; failures return 422 with per-field messages and never reach SQL.
 - All SQL is parameterised. No user input is interpolated anywhere in `lib/` or `app/api/`.
 
-## Headers (set on every response in `next.config.mjs`)
+## Headers (security headers in `next.config.mjs`; nonce CSP in `middleware.ts`)
 
 Strict-Transport-Security (2 years, preload), X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy (camera/mic/geo off), Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy, Content-Security-Policy with `object-src 'none'` and `frame-ancestors 'none'`, X-Powered-By removed.
 
@@ -62,16 +62,16 @@ Until then, XSS rests on React's escaping plus the CSP's other directives, not o
 ## Deliberate omissions
 
 - No in-memory mode. Without `DATABASE_URL` the API returns 503 rather than pretending to store leads.
-- No password reset. Not built rather than built badly; add a signed single-use 30-minute token when needed.
-- No 2FA yet. The schema has room (`users.disabled_at`, session metadata); the UI does not.
-- Rate limits are per process. On serverless each instance counts separately; for production put the same calls behind Redis and key by IP plus account.
+- Password reset uses a 30-minute, single-use hashed token; password update and session revocation run in one transaction. Delivery still requires a configured mail transport.
+- TOTP MFA and one-time recovery codes are implemented; recovery codes are consumed atomically.
+- Rate limits use Redis when configured and otherwise fall back to per-process memory. The current production environment has no Redis variables, so the fallback is not globally shared across multiple app replicas.
 
 
 ## Outbound request controls
 
 User-configured workflow webhooks and mail relays use the pinned HTTPS client in `lib/outbound.ts`. It accepts HTTPS on port 443 only, rejects embedded credentials and non-public DNS results, resolves all A/AAAA records and pins the socket to a validated public address, keeps TLS certificate verification enabled, never follows redirects, and bounds request size and timeouts. Slack notifications are restricted to Slack's official webhook hostnames.
 
-Password-reset endpoints never return reset tokens in API responses. If no delivery channel is configured, no reset token is minted; if delivery fails, the token is invalidated. Rate-limit client IP selection uses the right-most address appended by the trusted reverse proxy.
+Password-reset endpoints never return reset tokens in API responses. If no delivery channel is configured, no reset token is minted; if delivery fails, the token is invalidated. Rate-limit client IP selection uses Railway's overwritten `X-Real-IP` header and does not trust arbitrary `X-Forwarded-For` values.
 
 
 ## Railway client IP trust

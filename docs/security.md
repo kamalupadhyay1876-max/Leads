@@ -72,3 +72,12 @@ Until then, XSS rests on React's escaping plus the CSP's other directives, not o
 User-configured workflow webhooks and mail relays use the pinned HTTPS client in `lib/outbound.ts`. It accepts HTTPS on port 443 only, rejects embedded credentials and non-public DNS results, resolves all A/AAAA records and pins the socket to a validated public address, keeps TLS certificate verification enabled, never follows redirects, and bounds request size and timeouts. Slack notifications are restricted to Slack's official webhook hostnames.
 
 Password-reset endpoints never return reset tokens in API responses. If no delivery channel is configured, no reset token is minted; if delivery fails, the token is invalidated. Rate-limit client IP selection uses the right-most address appended by the trusted reverse proxy.
+
+
+## Railway client IP trust
+
+For the Railway public HTTP edge, rate-limit keys use `X-Real-IP`, which Railway documents as overwritten with the visitor IP. The app deliberately does not fall back to `X-Forwarded-For`, because Railway does not guarantee a stable hop count. Private-network callers bypass edge header sanitization; keep untrusted services out of the same Railway environment and do not expose a TCP proxy on this service. This is an environment trust boundary, not a cryptographic ingress identity.
+
+## Runtime canonical URLs
+
+The robots and sitemap metadata routes are forced dynamic so `APP_URL` is read at runtime. This avoids baking a local development URL into static build output when production environment variables are not present at build time.

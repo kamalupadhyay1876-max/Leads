@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
-export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'signup'; emailAvailable?: boolean }) {
+export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const router = useRouter()
   const [form, setForm] = useState({ name: '', email: '', password: '', workspace: '', slug: '', code: '', recoveryCode: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -12,6 +12,7 @@ export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'sig
   const [busy, setBusy] = useState(false)
   const [needsCode, setNeedsCode] = useState(false)
   const [useRecovery, setUseRecovery] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 
@@ -19,7 +20,7 @@ export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'sig
     event.preventDefault()
     setErrors({}); setMessage(''); setBusy(true)
     const payload = mode === 'signup'
-      ? { action: 'signup', name: form.name, email: form.email, password: form.password, workspace: form.workspace || form.name, slug: form.slug || slugify(form.workspace || form.name) }
+      ? { action: 'signup', name: form.name, email: form.email, password: form.password, workspace: form.workspace || form.name, slug: form.slug || slugify(form.workspace || form.name), acceptedTerms }
       : { action: 'login', email: form.email, password: form.password, ...(form.code ? { code: form.code } : {}), ...(form.recoveryCode ? { recoveryCode: form.recoveryCode } : {}) }
     const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     const data = await response.json().catch(() => ({}))
@@ -64,15 +65,17 @@ export function AuthForm({ mode, emailAvailable = true }: { mode: 'login' | 'sig
         </button>
       )}
       {message && <p className="mt-4 text-[13px] text-danger">{message}</p>}
-      <button type="submit" disabled={busy} className="mt-6 w-full rounded-xl bg-accent px-5 py-3 text-[15px] text-white disabled:opacity-50">
+      {mode === 'signup' && <label className="mt-5 flex items-start gap-2 text-[12px] leading-relaxed text-ink2">
+        <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} required className="mt-0.5 accent-[var(--accent)]" />
+        <span>I agree to the <Link href="/terms" target="_blank" className="underline">Terms of Service</Link> and acknowledge the <Link href="/privacy" target="_blank" className="underline">Privacy Policy</Link>.</span>
+      </label>}
+      <button type="submit" disabled={busy || (mode === 'signup' && !acceptedTerms)} className="mt-6 w-full rounded-xl bg-accent px-5 py-3 text-[15px] text-white disabled:opacity-50">
         {busy ? 'Working…' : mode === 'signup' ? 'Create workspace' : 'Sign in'}
       </button>
       <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
         {mode === 'signup'
           ? <>Already have one? <Link href="/login" className="underline">Sign in</Link></>
-          : emailAvailable
-          ? <Link href="/signup" className="underline">Create a workspace</Link>
-          : <span className="text-ink3">New signups are available. Use your account email to sign in.</span>}
+          : <Link href="/signup" className="underline">Create a workspace</Link>}
       </p>
     </form>
   )

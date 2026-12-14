@@ -34,8 +34,10 @@ export async function subscribeWebhook(input: {
   try {
     const response = await fetch(`${GRAPH}/${input.appId}/subscriptions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body,
+      signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
     })
     const payload = (await response.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } }
     if (!response.ok || payload.success === false) {

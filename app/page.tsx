@@ -33,8 +33,8 @@ export default function Home() {
         </nav>
       </header>
       <section className="mt-20 max-w-[38rem]">
-        <h1 className="text-[40px] font-medium leading-[1.08] tracking-tight lg:text-[52px]">Every lead in one place, whatever it came from.</h1>
-        <p className="mt-5 text-[17px] leading-relaxed text-ink2">Ads, forms, sheets and WhatsApp all land in one inbox with the source attached. Connect a channel once; after that you never chase a lead across three apps again.</p>
+        <h1 className="text-[40px] font-medium leading-[1.08] tracking-tight lg:text-[52px]">Bring leads from your connected sources into one workspace.</h1>
+        <p className="mt-5 text-[17px] leading-relaxed text-ink2">Connect supported forms, sheets, Meta lead forms or WhatsApp sources and review the records they deliver in one inbox, with source details where the provider supplies them.</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link href="/signup" className="rounded-xl bg-accent px-5 py-3 text-[15px] text-white">Create workspace</Link>
           <Link href="/login" className="rounded-xl border border-line px-5 py-3 text-[15px] text-ink">I have an account</Link>

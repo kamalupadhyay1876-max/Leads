@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ForgotForm } from '@/components/reset-forms'
 import { canSend } from '@/lib/mailer'
 
-export const metadata: Metadata = { title: 'Reset your password' }
+export const metadata: Metadata = { title: 'Reset your password', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default function ForgotPage() {

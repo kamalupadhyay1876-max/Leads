@@ -4,7 +4,7 @@ import { AuthForm } from '@/components/auth-form'
 import { canSend } from '@/lib/mailer'
 import { registrationLocked } from '@/lib/settings'
 
-export const metadata: Metadata = { title: 'Create a workspace' }
+export const metadata: Metadata = { title: 'Create a workspace', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default async function SignupPage() {

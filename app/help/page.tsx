@@ -1,7 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
-export const metadata: Metadata = { title: 'Getting started', description: 'Connect a source, and every lead lands in one inbox with the source attached.' }
+export async function generateMetadata(): Promise<Metadata> {
+  const base = new URL(process.env.APP_URL ?? 'http://localhost:3000')
+  return {
+    title: { absolute: 'Getting started · LEads' },
+    description: 'Connect a source, and every lead lands in one inbox with the source attached.',
+    robots: { index: true, follow: true },
+    alternates: { canonical: new URL('/help', base).toString() },
+  }
+}
 
 const steps = [
   { title: '1. Create a workspace', body: 'One workspace per business. The address is the slug you will see in the URL; it can be changed later.' },

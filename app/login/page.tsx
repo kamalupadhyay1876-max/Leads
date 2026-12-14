@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { databaseErrorSummary } from '@/lib/db'
 import { canSend } from '@/lib/mailer'
 
-export const metadata: Metadata = { title: 'Sign in' }
+export const metadata: Metadata = { title: 'Sign in', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default async function LoginPage() {

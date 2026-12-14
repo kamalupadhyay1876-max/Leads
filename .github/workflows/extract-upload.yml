@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: leads-source-extract
@@ -43,7 +44,7 @@ jobs:
                   normalized = name.replace("\\", "/")
                   path = pathlib.PurePosixPath(normalized)
                   mode = (item.external_attr >> 16) & 0o170000
-                  if path.is_absolute() or ".." in path.parts or normalized.startswith("/") or "\x00" in name:
+                  if path.is_absolute() or ".." in path.parts or normalized.startswith("/") or "\\\\" in name or (path.parts and ":" in path.parts[0]) or "\x00" in name:
                       raise SystemExit(f"Unsafe archive path rejected: {name!r}")
                   if mode == stat.S_IFLNK:
                       raise SystemExit(f"Archive symlink rejected: {name!r}")
@@ -64,14 +65,19 @@ jobs:
           rm -f "$archive"
           echo "files now: $(git status --porcelain | wc -l) changes"
 
-      - name: Commit and push
+      - name: Commit on a review branch and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "leads-extract-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
             echo "nothing to commit"
-          else
-            git commit -m "Extract uploaded source"
-            git push
+            exit 0
           fi
+          git commit -m "Extract uploaded source"
+          branch="mobile-upload/${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" --title "Review mobile source upload" --body "Automated ZIP extraction from the repository upload workflow. CI must pass before this change is merged."

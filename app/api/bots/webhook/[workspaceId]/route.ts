@@ -111,7 +111,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ workspa
           )
         } else {
           const notes = `${existing.notes ?? ''}\n${text}`.trim().slice(-1800)
-          await q(`update leads set notes = $1, updated_at = now() where id = $2`, [notes, existing.id])
+          await q(`update leads set notes = $1, updated_at = now() where id = $2 and workspace_id = $3`, [notes, existing.id, workspaceId])
         }
 
         // reply: the template greeting on the first turn, a handoff on the second

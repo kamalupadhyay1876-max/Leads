@@ -10,11 +10,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const TENANT_TABLES = ['leads', 'connectors', 'api_keys', 'memberships', 'payments', 'bots', 'audit_log', 'app_settings', 'invites']
+const TENANT_TABLES = ['leads', 'connectors', 'oauth_connections', 'api_keys', 'memberships', 'payments', 'bots', 'audit_log', 'app_settings', 'invites', 'workflows', 'workflow_runs', 'calls', 'notifications']
 // routes that are deliberately platform-wide: they are guarded by is_platform_admin, not a workspace
-const PLATFORM_PREFIXES = ['app/api/platform/', 'app/api/auth/', 'app/api/verify/', 'app/api/health/', 'app/api/workspaces/', 'app/api/hooks/', 'app/api/bots/webhook/', 'app/api/join/', 'app/api/oauth/']
-// tables whose rows are looked up by an unguessable key and then carry their own workspace_id
-const BY_KEY = ['hooks/[key]', 'bots/webhook']
+const PLATFORM_PREFIXES = ['app/api/platform/', 'app/api/auth/', 'app/api/verify/', 'app/api/health/', 'app/api/workspaces/']
+// Public endpoints may resolve one tenant-owned row by an unguessable credential, then must
+// carry that row's workspace_id through every subsequent read/write.
+const BY_KEY = new Map([
+  ['app/api/hooks/[key]/route.ts', { table: 'connectors', column: 'hook_key' }],
+  ['app/api/join/route.ts', { table: 'invites', column: 'token_hash' }],
+])
 
 const walk = (dir, out = []) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,11 +47,15 @@ for (const file of files) {
     const touched = TENANT_TABLES.filter((table) => new RegExp(`\\b(from|into|update|join)\\s+${table}\\b`).test(lower))
     if (touched.length === 0) continue
     checked += 1
+    const keyRule = BY_KEY.get(rel)
+    const keyedLookup = Boolean(keyRule && touched.includes(keyRule.table) &&
+      new RegExp(`\\bwhere\\s+${keyRule.column}\\s*=\\s*\\$1\\b`, 'i').test(sql))
     const scoped =
       /workspace_id\s*(=|in\b)/i.test(sql) ||                       // an explicit predicate
       /insert\s+into\s+\w+\s*\([^)]*workspace_id/i.test(sql) ||      // a scoped insert
       /\$\{filters\.join/i.test(sql) ||                            // built from a filter list
-      /\$\d+::uuid/.test(sql)
+      /\$\d+::uuid/.test(sql) ||
+      keyedLookup
     // a filter list only counts if the file actually seeds it with the session's workspace
     if (/\$\{filters\.join/i.test(sql) && !/filters\s*(?::\s*string\[\])?\s*=\s*\['workspace_id = \$1'\]/.test(source)) {
       findings.push({ file: rel, tables: touched, sql: 'dynamic filter without workspace_id seed' })

@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   }
 
   await one(`insert into memberships (workspace_id, user_id, role) values ($1,$2,$3) on conflict (workspace_id, user_id) do nothing`, [invite.workspace_id, session.userId, invite.role])
-  await one(`update invites set accepted_at = now() where id = $1`, [invite.id])
+  await one(`update invites set accepted_at = now() where id = $1 and workspace_id = $2`, [invite.id, invite.workspace_id])
   await audit({ workspaceId: invite.workspace_id, actor: session.email, action: 'auth.login', ip: clientIp(req), detail: { joined: true, role: invite.role } })
   return json({ ok: true, workspaceId: invite.workspace_id })
 }

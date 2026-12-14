@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, one, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { BOT_TEMPLATES, templateFor } from '@/lib/bot-templates'
 import { planFor } from '@/lib/plans'
 import { resolveCredential } from '@/lib/settings'
@@ -40,7 +40,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `bots needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as { channel?: string; template?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { channel?: string; template?: string }
   const template = templateFor(body.template ?? '')
   if (!template) return fail(422, 'unknown_template', 'Pick one of the templates.')
   if (template.channel !== body.channel) return fail(422, 'channel_mismatch', `That template is for ${template.channel}.`)

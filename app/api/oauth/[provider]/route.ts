@@ -16,6 +16,7 @@ async function getOAuth(req: Request, { params }: { params: Promise<{ provider: 
   const { provider } = await params
   const spec = specFor(provider as ConnectorKind)
   if (!spec?.oauth) return fail(404, 'unknown_provider', 'That connector has no OAuth flow.')
+  const oauthSpec = spec.oauth
 
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in first.')
@@ -39,8 +40,8 @@ async function getOAuth(req: Request, { params }: { params: Promise<{ provider: 
 
   /* ── step 1: start. Mint a state, keep it in an httpOnly cookie, redirect. ── */
   if (!code) {
-    const clientId = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
-    if (!clientId) return fail(409, 'needs_credentials', `${spec.oauth.env.join(' and ')} are not set on the server.`)
+    const clientId = oauthSpec.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
+    if (!clientId) return fail(409, 'needs_credentials', `${oauthSpec.env.join(' and ')} are not set on the server.`)
 
     const nonce = newToken()
     const label = url.searchParams.get('label') ?? spec.name
@@ -56,15 +57,15 @@ async function getOAuth(req: Request, { params }: { params: Promise<{ provider: 
   const [cookieProvider, cookieNonce] = cookie.split(':')
   if (cookieProvider !== provider || !cookieNonce || cookieNonce !== state) return fail(403, 'bad_state', 'That sign-in link expired or was tampered with. Start again.')
 
-  const clientId = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
-  const clientSecret = spec.oauth.provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.META_APP_SECRET
+  const clientId = oauthSpec.provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.META_APP_ID
+  const clientSecret = oauthSpec.provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.META_APP_SECRET
   if (!clientId || !clientSecret) return fail(409, 'needs_credentials', 'Provider credentials are missing.')
 
   let tokens: OAuthTokenResult
   try {
     tokens = await exchangeOAuthCode({
-      provider: spec.oauth.provider,
-      tokenUrl: spec.oauth.tokenUrl,
+      provider: oauthSpec.provider,
+      tokenUrl: oauthSpec.tokenUrl,
       clientId,
       clientSecret,
       redirectUri,
@@ -86,7 +87,7 @@ async function getOAuth(req: Request, { params }: { params: Promise<{ provider: 
     await client.query(
       `insert into oauth_connections (workspace_id, connector_id, provider, scopes, sealed_blob, expires_at)
        values ($1,$2,$3,$4,$5,$6)`,
-      [session.workspaceId, created.id, spec.oauth.provider, spec.oauth.scopes.join(' '), blob, tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : null],
+      [session.workspaceId, created.id, oauthSpec.provider, oauthSpec.scopes.join(' '), blob, tokens.expiresIn ? new Date(Date.now() + tokens.expiresIn * 1000) : null],
     )
     return created
   })

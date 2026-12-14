@@ -13,6 +13,9 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // Emit one deterministic stylesheet for the App Router instead of route-fragmented CSS chunks.
+  // This keeps the global Tailwind bundle attached to the HTML in the production Docker image.
+  experimental: { cssChunking: false },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

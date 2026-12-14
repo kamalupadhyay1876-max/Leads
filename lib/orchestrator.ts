@@ -1,6 +1,7 @@
 import { one, q } from './db'
 import { resolveCredential } from './settings'
 import { withRetry } from './safe'
+import { postJsonHttps } from './outbound'
 import { matches, render as renderTemplate, validateGraph, type Condition as ConditionType } from './workflow-logic'
 
 export { matches, validateGraph }
@@ -69,10 +70,7 @@ async function runAction(workspaceId: string, lead: Lead, action: Action, log: R
         return
       }
       const response = await withRetry('webhook.call', async () => {
-        const attempt = await fetch(action.url, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ lead, workspace: workspaceId }),
-        })
+        const attempt = await postJsonHttps(action.url, { lead, workspace: workspaceId })
         if (attempt.status >= 500) throw new Error(`upstream ${attempt.status}`)
         return attempt
       }).catch(() => null)
@@ -120,9 +118,8 @@ async function runAction(workspaceId: string, lead: Lead, action: Action, log: R
       const url = await resolveCredential(workspaceId, 'SLACK_WEBHOOK_URL').catch(() => null)
       if (!url) { log.push({ action: 'slack.notify', ok: false, error: 'Add SLACK_WEBHOOK_URL in Settings.' }); return }
       const response = await withRetry('slack.notify', async () => {
-        const attempt = await fetch(url, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: render(action.message, lead) }),
+        const attempt = await postJsonHttps(url, { text: render(action.message, lead) }, {
+          allowedHosts: ['hooks.slack.com', 'hooks.slack-gov.com'],
         })
         if (attempt.status >= 500) throw new Error(`slack ${attempt.status}`)
         return attempt

@@ -30,6 +30,7 @@ export function isPublicIp(address: string): boolean {
     if (value === '::' || value === '::1' || value.startsWith('::ffff:')) return false
     if (value.startsWith('fc') || value.startsWith('fd') || /^fe[89ab]/.test(value) || value.startsWith('ff')) return false
     if (value.startsWith('2002:')) return false // deprecated 6to4 embeds an IPv4 destination
+    if (value.startsWith('2001:db8:')) return false // IPv6 documentation range
     if (value.startsWith('3fff:')) return false // IPv6 documentation range
     if (value.startsWith('2001:') && Number.parseInt(value.split(':')[1] || '0', 16) <= 0x01ff) return false // IETF protocol assignments (2001::/23)
     const first = Number.parseInt(value.split(':')[0] || '0', 16)

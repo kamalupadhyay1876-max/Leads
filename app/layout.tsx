@@ -13,6 +13,9 @@ export const viewport: Viewport = { themeColor: '#FBFAF7', width: 'device-width'
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {process.env.NODE_ENV === 'production' ? <link rel="stylesheet" href="/leads.css" /> : null}
+      </head>
       <body>{children}</body>
     </html>
   )

@@ -6,12 +6,47 @@ export const json = (data: unknown, init?: ResponseInit) =>
 export const fail = (status: number, code: string, message: string, fields?: Record<string, string>) =>
   json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status })
 
+const MAX_JSON_BODY_BYTES = 256 * 1024
+
 export async function parseBody<T extends z.ZodType>(req: Request, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
+  const declaredLength = req.headers.get('content-length')
+  if (declaredLength !== null) {
+    const length = Number(declaredLength)
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { ok: false, response: fail(400, 'bad_content_length', 'Invalid request body length.') }
+    }
+    if (length > MAX_JSON_BODY_BYTES) {
+      return { ok: false, response: fail(413, 'payload_too_large', 'Request body exceeds 256 KB.') }
+    }
+  }
+
+  const reader = req.body?.getReader()
+  if (!reader) return { ok: false, response: fail(400, 'bad_json', 'Send a JSON body.') }
+  const chunks: Uint8Array[] = []
+  let total = 0
   let raw: unknown
   try {
-    raw = await req.json()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false, response: fail(413, 'payload_too_large', 'Request body exceeds 256 KB.') }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   } catch {
     return { ok: false, response: fail(400, 'bad_json', 'Send a JSON body.') }
+  } finally {
+    try { reader.releaseLock() } catch { /* already released by the stream */ }
   }
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {

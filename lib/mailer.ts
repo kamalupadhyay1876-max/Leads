@@ -11,17 +11,19 @@ import { postJsonHttps } from './outbound'
  */
 export type Mail = { to: string; subject: string; text: string }
 
-export const canSend = () => Boolean(process.env.RESEND_API_KEY || process.env.MAIL_WEBHOOK_URL)
+export const canSend = () => Boolean(process.env.MAIL_WEBHOOK_URL || (process.env.RESEND_API_KEY && process.env.MAIL_FROM?.trim()))
 
 export async function sendMail(mail: Mail): Promise<{ ok: boolean; via: string; error?: string }> {
-  const from = process.env.MAIL_FROM ?? 'LEads <no-reply@localhost>'
+  const from = process.env.MAIL_FROM?.trim() ?? ''
 
   if (process.env.RESEND_API_KEY) {
+    if (!from) return { ok: false, via: 'resend', error: 'MAIL_FROM must be a verified sender address.' }
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text }),
+        body: JSON.stringify({ ...(from ? { from } : {}), to: [mail.to], subject: mail.subject, text: mail.text }),
+        signal: AbortSignal.timeout(10_000),
       })
       if (!response.ok) return { ok: false, via: 'resend', error: (await response.text()).slice(0, 200) }
       return { ok: true, via: 'resend' }

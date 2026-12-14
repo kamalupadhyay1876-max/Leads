@@ -51,8 +51,14 @@ export async function POST(req: Request) {
     return fail(422, 'no_columns', 'Add a name, phone or email column so rows can be matched.')
   }
 
-  let connectorId = body?.connectorId ?? null
-  if (!connectorId) {
+  let connectorId = typeof body.connectorId === 'string' ? body.connectorId : null
+  if (connectorId) {
+    const ownedConnector = await one<{ id: string }>(
+      `select id from connectors where id = $1 and workspace_id = $2`,
+      [connectorId, session.workspaceId],
+    )
+    if (!ownedConnector) return fail(404, 'connector_not_found', 'That connector is not part of this workspace.')
+  } else {
     const created = await one<{ id: string }>(
       `insert into connectors (workspace_id, kind, label) values ($1,'csv','CSV import') returning id`,
       [session.workspaceId],

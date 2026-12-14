@@ -38,8 +38,12 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
   return { ok: true, remaining: limit - bucket.count }
 }
 
-export const clientIp = (req: Request) =>
-  req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? req.headers.get('x-real-ip') ?? 'unknown'
+export const clientIp = (req: Request) => {
+  // Reverse proxies append the connecting client address; trusting the left-most value lets a
+  // caller spoof X-Forwarded-For and bypass per-IP authentication/webhook limits.
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',').map((part) => part.trim()).filter(Boolean)
+  return forwarded?.at(-1) ?? req.headers.get('x-real-ip') ?? 'unknown'
+}
 
 /**
  * CSRF: browsers send Origin on cross-site writes. We accept a missing Origin (curl, webhooks)

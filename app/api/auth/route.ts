@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { audit } from '@/lib/audit'
 import { cookieOptions, createSession, destroySession, getSession } from '@/lib/auth'
-import { hashPassword, hashToken, newToken, verifyPassword, open, seal } from '@/lib/crypto'
+import { hashPassword, hashToken, verifyPassword, open, seal } from '@/lib/crypto'
 import { hasDb, one, q, tx } from '@/lib/db'
 import { clientIp, fail, guard, json, notConfigured, parseBody, safe } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
@@ -41,8 +41,6 @@ async function postAuth(req: Request) {
     if (taken) return fail(409, 'slug_taken', 'That workspace address is taken. Try another.')
 
     const passwordHash = await hashPassword(body.password)
-    const verifyToken = newToken()
-    const verifyTokenHash = hashToken(verifyToken)
     const created = await tx(async (client) => {
       const user = (await client.query(
         `insert into users (email, password_hash, name) values ($1,$2,$3) returning id`,

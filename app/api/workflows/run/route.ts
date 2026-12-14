@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth'
 import { hasDb, one } from '@/lib/db'
 import { fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
+import { limit } from '@/lib/ratelimit'
 import { previewWorkflow } from '@/lib/workflow-logic'
 
 export const dynamic = 'force-dynamic'
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession().catch(() => null)
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
+  const gate = await limit(`workflow-preview:${session.userId}`, 30, 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many workflow previews. Wait a moment.')
   if (!hasDb()) return notConfigured()
 
   const parsedBody = await readJsonObject(req)

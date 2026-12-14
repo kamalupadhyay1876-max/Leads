@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { PlatformConsole } from '@/components/platform-console'
 
-export const metadata: Metadata = { title: 'Platform console' }
+export const metadata: Metadata = { title: 'Platform console', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default async function PlatformPage() {

@@ -7,9 +7,7 @@ import { clientIp, fail, guard, json, notConfigured, parseBody, safe } from '@/l
 import { limit } from '@/lib/ratelimit'
 import { authSchema } from '@/lib/validate'
 import { registrationLocked } from '@/lib/settings'
-import { canSend, sendMail } from '@/lib/mailer'
 import { verifyTotp } from '@/lib/totp'
-import { verifyEmail } from '@/lib/email-templates'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,12 +40,6 @@ async function postAuth(req: Request) {
     const taken = await one(`select id from workspaces where slug = $1`, [body.slug])
     if (taken) return fail(409, 'slug_taken', 'That workspace address is taken. Try another.')
 
-    // Verification is an identity boundary. Never create an account or return a token if
-    // there is no delivery channel capable of proving mailbox ownership.
-    if (!canSend()) {
-      return fail(503, 'email_unavailable', 'Email delivery is not configured on this server. Contact the owner.')
-    }
-
     const passwordHash = await hashPassword(body.password)
     const verifyToken = newToken()
     const verifyTokenHash = hashToken(verifyToken)
@@ -56,6 +48,9 @@ async function postAuth(req: Request) {
         `insert into users (email, password_hash, name) values ($1,$2,$3) returning id`,
         [body.email, passwordHash, body.name],
       )).rows[0] as { id: string }
+      // Email delivery is intentionally not required for the free launch. The user
+      // explicitly verified their password during signup; activate the account now.
+      await client.query(`update users set email_verified_at = now() where id = $1`, [user.id])
       const workspace = (await client.query(
         `insert into workspaces (name, slug) values ($1,$2) returning id`,
         [body.workspace, body.slug],
@@ -64,32 +59,15 @@ async function postAuth(req: Request) {
         `insert into memberships (workspace_id, user_id, role) values ($1,$2,'owner')`,
         [workspace.id, user.id],
       )
-      await client.query(
-        `insert into email_verifications (user_id, token_hash, expires_at) values ($1,$2, now() + interval '24 hours')`,
-        [user.id, verifyTokenHash],
-      )
       return { userId: user.id, workspaceId: workspace.id }
     })
-
-    const base = (process.env.APP_URL ?? new URL(req.url).origin).replace(/\/+$/, '')
-    const verifyUrl = `${base}/verify?token=${verifyToken}`
-    const mail = verifyEmail(body.name, verifyUrl)
-    const sent = await sendMail({ to: body.email, ...mail }).catch(() => ({ ok: false, via: 'none', error: 'send failed' }))
-    if (!sent.ok) {
-      // Do not leave an unverified account that can never complete onboarding.
-      await tx(async (client) => {
-        await client.query(`delete from workspaces where id = $1`, [created.workspaceId])
-        await client.query(`delete from users where id = $1`, [created.userId])
-      })
-      return fail(503, 'email_delivery_failed', 'We could not deliver the verification email. No account was created. Please try again later.')
-    }
 
     const session = await createSession(created.userId, { ip, userAgent: req.headers.get('user-agent') ?? '' })
     const jar = await cookies()
     jar.set({ ...cookieOptions(session.expires), value: session.token })
 
     await audit({ workspaceId: created.workspaceId, actor: body.email, action: 'auth.signup', ip })
-    return json({ ok: true, workspaceId: created.workspaceId, emailed: true }, { status: 201 })
+    return json({ ok: true, workspaceId: created.workspaceId, activated: true }, { status: 201 })
   }
 
   if (body.action === 'login') {

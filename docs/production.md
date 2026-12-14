@@ -43,7 +43,7 @@ This document reflects the current implementation. Re-run the checks after every
 
 ## Repository automation
 
-The CI gate is consolidated in `.github/workflows/ci.yml` and runs on Node 24 with immutable SHA-pinned first-party actions. The old duplicate CI and one-time stale-file cleanup workflows were removed. The mobile ZIP extraction workflow is manual-only, rejects unsafe archive paths and opens a pull request rather than pushing directly to `main`.
+The CI gate is consolidated in `.github/workflows/ci.yml` and runs on Node 24 with immutable SHA-pinned first-party actions. It also downloads the MIT-licensed Gitleaks CLI, verifies its SHA-256 digest and scans full Git history. The old duplicate CI and one-time stale-file cleanup workflows were removed. The mobile ZIP extraction workflow is manual-only, rejects unsafe archive paths and opens a pull request rather than pushing directly to `main`.
 
 ## Automated off-site backups (free-first)
 

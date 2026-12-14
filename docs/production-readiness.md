@@ -15,7 +15,7 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Remove public route-probe artifact | Done — PR #36 merged and deployed | Live `GET /route-probe.txt` returns 404 |
 | P1 | Add first-party favicon | Done — PR #36 merged and deployed | Live `/favicon.svg` returns 200; `/favicon.ico` redirects with 308 |
 | P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
-| P1 | Automated private R2 backup | Implemented in PR #38; CI/deploy and owner setup pending | Daily workflow uploads a TLS-verified public-schema dump, downloads and verifies the remote copy |
+| P1 | Automated private R2 backup | Done — PR #38 merged and deployed; owner setup pending | Daily workflow is registered but stays disabled until secrets and `BACKUP_ENABLED=true` are configured |
 | P1 | Database isolated restore drill | Not yet complete | Restore a real backup into a separate database; record recovery time and steps |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
 | P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
@@ -40,8 +40,8 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 ## Safe execution order
 
-1. PR #36 and PR #37 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404.
-2. Complete PR #38 CI review, merge it, deploy it, and verify the backup workflow is present but disabled until owner setup.
+1. PR #36, #37 and #38 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
+2. PR #39 consolidates CI on Node 24, removes duplicate/obsolete workflows and keeps mobile ZIP uploads behind a reviewed PR.
 3. Set a password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
 4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.
 5. Make the GitHub repository private and enable main-branch protection with required CI checks.

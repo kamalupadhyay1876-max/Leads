@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 backdrop-blur-sm lg:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="mx-auto flex w-max min-w-full items-stretch justify-start gap-1 overflow-x-auto px-2">
-          {nav.slice(0, 5).map((item) => {
+          {nav.map((item) => {
             const active = item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href)
             return (
               <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}

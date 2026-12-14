@@ -80,6 +80,7 @@ check('homepage gates new-workspace CTA on verified email transport', read('app/
 check('signup page hides registration form when email is unavailable or registration is locked', read('app/signup/page.tsx').includes('if (locked || !emailAvailable)') && read('app/signup/page.tsx').includes('Signups are paused') && read('app/signup/page.tsx').includes('<AuthForm mode="signup" />'))
 check('login hides signup and reset links without an email transport', read('app/login/page.tsx').includes('emailAvailable={canSend()}') && read('components/auth-form.tsx').includes('New signups and password resets are paused until email delivery is configured.'))
 check('password reset page gates the form until mail delivery is configured', read('app/forgot/page.tsx').includes('if (!canSend())') && read('app/forgot/page.tsx').includes('Password reset is paused'))
+check('CI scans full Git history with a pinned Gitleaks action', read('.github/workflows/ci.yml').includes('fetch-depth: 0') && read('.github/workflows/ci.yml').includes('gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e') && read('.github/workflows/ci.yml').includes('GITLEAKS_VERSION: 8.30.1'))
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
 check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))

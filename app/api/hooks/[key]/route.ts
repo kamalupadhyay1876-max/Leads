@@ -82,7 +82,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
     ],
   )
 
-  await q(`update connectors set last_event_at = now() where id = $1`, [connector.id])
+  await q(`update connectors set last_event_at = now() where id = $1 and workspace_id = $2`, [connector.id, connector.workspace_id])
 
   // the lead is stored; now let the workspace's automations react to it
   if (row?.id) await emit(connector.workspace_id, { kind: 'lead.created', leadId: row.id }).catch((problem) => console.error('[emit lead.created]', problem))

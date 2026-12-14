@@ -49,7 +49,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/supabase-root.crt"
           node -e "const u=new URL(process.env.DATABASE_URL);u.searchParams.set('sslmode','verify-full');process.stdout.write('DATABASE_URL='+u.toString()+'\n')" > "$RUNNER_TEMP/db.env"
           chmod 600 "$RUNNER_TEMP/db.env"
-          docker run --rm \
+          docker run --rm --user "$(id -u):$(id -g)" \
             --env-file "$RUNNER_TEMP/db.env" \
             -e PGSSLROOTCERT=/tmp/supabase-root.crt \
             -e BACKUP_NAME="$name" \
@@ -79,7 +79,7 @@ jobs:
             --endpoint-url "$endpoint" --only-show-errors --no-progress
 
           cmp "$source_file" "$remote_file"
-          docker run --rm -v "$RUNNER_TEMP:/backup" postgres:17-alpine \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP:/backup" postgres:17-alpine \
             pg_restore --list /backup/remote-copy.dump >/dev/null
           echo "Private R2 backup uploaded and remote archive verified: ${key}"
 

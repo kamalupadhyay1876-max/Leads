@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        {process.env.NODE_ENV === 'production' ? <link rel="stylesheet" href="/leads.css" /> : null}
+        {process.env.NODE_ENV === 'production' ? <link rel="stylesheet" href="/leads.css" precedence="default" /> : null}
         {children}
       </body>
     </html>

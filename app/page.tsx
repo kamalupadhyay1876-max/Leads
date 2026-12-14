@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { headers } from 'next/headers'
 
 const rows = [
   ['Instagram & Facebook ads', 'Meta lead forms pulled through the Graph API, tagged with the ad that paid for them.'],
@@ -9,8 +10,9 @@ const rows = [
   ['By hand', 'Type one in when someone calls.'],
 ]
 
-export default function Home() {
-  console.info('[route-diagnostic] root-home-page-render')
+export default async function Home() {
+  const requestHeaders = await headers()
+  console.info(`[route-diagnostic] root-home-page-render path=${JSON.stringify(requestHeaders.get('x-leads-original-path'))}`)
   return (
     <main className="mx-auto w-full max-w-[1080px] px-6 py-16 lg:px-10">
       <header className="flex items-baseline justify-between">

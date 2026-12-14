@@ -1,6 +1,6 @@
 import { audit } from '@/lib/audit'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { requirePlatformAdmin } from '@/lib/platform'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +26,9 @@ export async function POST(req: Request) {
   if (response) return response
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { paymentId?: string; action?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { paymentId?: string; action?: string }
   if (!body.paymentId) return fail(422, 'missing_payment', 'Which payment?')
   if (body.action !== 'approve' && body.action !== 'reject') return fail(422, 'bad_action', 'Approve or reject.')
 

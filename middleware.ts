@@ -8,6 +8,10 @@ import { NextResponse, type NextRequest } from 'next/server'
  * verify the session themselves.
  */
 export function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+  if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
+    console.info('[route-diagnostic] middleware-pass', { pathname, method: request.method })
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const isDev = process.env.NODE_ENV !== 'production'
 

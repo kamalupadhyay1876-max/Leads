@@ -1,31 +1,17 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-
-export const metadata: Metadata = { title: 'Terms', description: 'What LEads does, what it does not, and the limits of the service.' }
-
+export const metadata: Metadata = { title: 'Terms of Service', description: 'Terms for using LEads.' }
 const sections = [
-  ['Service scope', 'The hosted LEads service receives lead data from sources you connect, stores it in the service operator’s workspace database and displays it to authorised workspace members. It does not contact your customers, run advertising or make promises on your behalf.'],
-  ['Your data responsibilities', 'You decide what lead data to collect and are responsible for having a lawful basis, providing required notices and honoring applicable rights. The service operator processes workspace data to provide and secure LEads. Controller/processor terms and a data-processing agreement must be finalised before commercial onboarding.'],
-  ['Storage and providers', 'The hosted application runs on Railway and workspace records are stored in the operator-managed Supabase PostgreSQL database. Resend email delivery and Upstash Redis are not currently configured. The private Cloudflare R2 backup workflow is not active until the operator configures its credentials and enables it.'],
-  ['Accounts and access', 'You are responsible for invitations and role assignments. Workspace access is enforced by server-side authorization. Removing a member revokes their active sessions.'],
-  ['Exports, deletion and backups', 'CSV lead export is available. Individual leads and connector credentials can be deleted. Full workspace deletion is not currently self-service. Off-site backups are not active yet, and a full restore drill has not been completed; do not treat this pilot as the sole copy of your data.'],
-  ['Pilot availability', 'This is a controlled pilot with no uptime SLA. Availability depends on the service operator, Railway and Supabase infrastructure.'],
-  ['Contact and launch conditions', 'A monitored support/privacy contact, complete deletion workflow, retention schedule and data-processing agreement must be published before public commercial onboarding. Do not submit highly sensitive or regulated data to this pilot.'],
+['Service scope','LEads is a workspace-based lead intake and management application. It collects and organises lead records from sources that a workspace owner configures. Available features depend on the connectors and credentials actually configured.'],
+['Accounts','By creating or using an account, you agree to these Terms and acknowledge the Privacy Policy. Keep your password and authentication factors secure. You are responsible for activity through your account and for keeping account details accurate.'],
+['Workspace access','Workspace owners and administrators control membership, roles, connected sources and submitted lead data. The application applies workspace authorization in server-side routes. This is not a claim of database-enforced row-level security. The service operator has infrastructure/database administration access.'],
+['Your responsibilities','You are responsible for having the rights and lawful basis to collect, upload and use personal data; providing required notices; obtaining required consent; honoring opt-outs and deletion requests; and complying with privacy, marketing, consumer and provider rules. Do not upload passwords, payment-card data, government identity numbers, health data or other highly sensitive information.'],
+['Connected services','Third-party connectors are subject to provider terms, permissions, limits and availability. Connecting a provider does not guarantee continuous operation. You are responsible for configuring and authorising any outbound messages or automations and ensuring they comply with law and provider policies.'],
+['Acceptable use','Do not use LEads for unlawful communications, unauthorised data collection, access-control bypass, service disruption, malware distribution or infringement of others’ rights. Access may be restricted where reasonably necessary for security, legal compliance or service protection.'],
+['Availability and pilot limits','The service is provided on an as-available basis. No uptime SLA, support response time, backup recovery objective or specific business outcome is promised unless agreed separately in writing. Keep appropriate independent copies of important business data.'],
+['Exports, deletion and termination','Available export and deletion controls are described in the product. Full workspace deletion and removal from backup copies are not currently self-service. You may stop using the service at any time. Access may be suspended for security, legal or material Terms violations.'],
+['Intellectual property','You retain responsibility for and rights in the data you submit. You grant the operator only the limited rights needed to host, process, secure and display that data to provide LEads. The application and its original materials remain the property of their respective rights holders.'],
+['Disclaimers and liability','To the extent permitted by law, LEads is provided without warranties that it will be uninterrupted, error-free or suitable for a particular business outcome. Nothing here excludes liability that cannot lawfully be excluded.'],
+['Changes and contact','Terms may be updated as the service changes. A monitored legal/support contact has not yet been published for this pilot. These pilot Terms are not a negotiated enterprise contract or data-processing agreement.']
 ]
-
-export default function TermsPage() {
-  return (
-    <main className="mx-auto w-full max-w-[680px] px-6 py-16">
-      <Link href="/" className="text-[13px] text-ink3 hover:text-ink">LEads</Link>
-      <h1 className="mt-4 text-[30px] font-medium tracking-tight">Terms</h1>
-      <div className="mt-10 space-y-8">
-        {sections.map(([title, body]) => (
-          <section key={title}>
-            <h2 className="text-[15px] font-medium">{title}</h2>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink2">{body}</p>
-          </section>
-        ))}
-      </div>
-    </main>
-  )
-}
+export default function TermsPage(){return <main className="mx-auto w-full max-w-[760px] px-6 py-12 sm:py-16"><Link href="/" className="text-[13px] text-ink3 hover:text-ink">LEads</Link><h1 className="mt-4 text-[30px] font-medium tracking-tight">Terms of Service</h1><p className="mt-2 text-[12px] text-ink3">Last reviewed: 14 December 2026 · Pilot terms</p><p className="mt-6 text-[14px] leading-relaxed text-ink2">Read these terms before creating or using a LEads account. This general notice is not legal advice; obtain jurisdiction-specific review before commercial onboarding.</p><div className="mt-9 space-y-7">{sections.map(([title,body])=><section key={title}><h2 className="text-[15px] font-medium">{title}</h2><p className="mt-1.5 text-[14px] leading-relaxed text-ink2">{body}</p></section>)}</div><p className="mt-10 border-t border-line pt-5 text-[13px] text-ink3"><Link href="/privacy" className="underline">Privacy Policy</Link> · <Link href="/signup" className="underline">Create a workspace</Link></p></main>}

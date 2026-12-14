@@ -37,6 +37,12 @@ check('first-party favicon is present and wired into metadata', fs.existsSync('p
 check('security docs disclose that the privileged runtime DB role bypasses RLS', read('docs/security.md').includes('bypasses RLS'))
 check('production docs require a restore drill, not just backups', read('docs/production.md').includes('Perform a restore into a separate database'))
 
+check('all rate limiting uses the shared fail-closed limiter', !read('lib/http.ts').includes('export function rateLimit(') && read('lib/ratelimit.ts').includes('if (!result) return { ok: false'))
+check('OAuth callbacks use the shared rate limiter', read('app/api/oauth/[provider]/route.ts').includes("limit(`oauth:${ip}`"))
+check('API key creation is rate limited', read('app/api/apikeys/route.ts').includes("limit(`apikey-create:${session.userId}`"))
+check('invite acceptance is rate limited', read('app/api/join/route.ts').includes("limit(`invite-accept:${session.userId}`"))
+check('bot provisioning is rate limited', read('app/api/bots/route.ts').includes("limit(`bot-provision:${session.workspaceId}`"))
+
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
 check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))

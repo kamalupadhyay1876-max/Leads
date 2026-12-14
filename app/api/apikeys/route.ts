@@ -2,7 +2,7 @@ import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { apiKeyPrefix, hashToken, newApiKey } from '@/lib/crypto'
 import { one, q } from '@/lib/db'
-import { clientIp, fail, guard, json } from '@/lib/http'
+import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,9 @@ export async function POST(req: Request) {
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (session.role === 'member') return fail(403, 'forbidden', 'Only an owner or admin can create keys.')
 
-  const body = (await req.json().catch(() => ({}))) as { label?: string }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { label?: string }
   const key = newApiKey()
   const created = await one<{ id: string }>(
     `insert into api_keys (workspace_id, label, prefix, key_hash, created_by) values ($1,$2,$3,$4,$5) returning id`,

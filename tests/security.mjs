@@ -32,6 +32,11 @@ check('passwords use scrypt (memory-hard)', crypto.includes('scrypt'))
 check('a per-user salt is generated', crypto.includes('randomBytes'))
 check('comparison is constant time', crypto.includes('timingSafeEqual'))
 
+check('leftover public diagnostic probe is absent', !fs.existsSync('public/route-probe.txt'))
+check('first-party favicon is present and wired into metadata', fs.existsSync('public/favicon.svg') && read('app/layout.tsx').includes("icons: { icon: '/favicon.svg' }"))
+check('security docs disclose that the privileged runtime DB role bypasses RLS', read('docs/security.md').includes('bypasses RLS'))
+check('production docs require a restore drill, not just backups', read('docs/production.md').includes('Perform a restore into a separate database'))
+
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
 check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))

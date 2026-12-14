@@ -8,9 +8,9 @@
  * This needs an app access token, which is `{app-id}|{app-secret}` — the same pair the workspace
  * already pasted in. No extra credential.
  */
-const GRAPH = 'https://graph.facebook.com/v27.0'
-
 import { validatePublicHttpsUrl } from './outbound'
+
+const GRAPH = 'https://graph.facebook.com/v27.0'
 
 export type SubscribeResult = { ok: boolean; error?: string; object?: string }
 

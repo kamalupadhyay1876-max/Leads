@@ -18,7 +18,7 @@ export function isPublicIp(address: string): boolean {
     if (a === 169 && b === 254) return false
     if (a === 172 && b >= 16 && b <= 31) return false
     if (a === 192 && b === 168) return false
-    if (a === 192 && b === 0 && (c === 0 || c === 2)) return false
+    if (a === 192 && b === 0) return false
     if (a === 192 && b === 88 && c === 99) return false
     if (a === 198 && (b === 18 || b === 19)) return false
     if (a === 198 && b === 51 && c === 100) return false
@@ -29,7 +29,9 @@ export function isPublicIp(address: string): boolean {
     const value = address.toLowerCase().split('%')[0]
     if (value === '::' || value === '::1' || value.startsWith('::ffff:')) return false
     if (value.startsWith('fc') || value.startsWith('fd') || /^fe[89ab]/.test(value) || value.startsWith('ff')) return false
-    if (value.startsWith('2001:db8:')) return false
+    if (value.startsWith('2002:')) return false // deprecated 6to4 embeds an IPv4 destination
+    if (value.startsWith('3fff:')) return false // IPv6 documentation range
+    if (value.startsWith('2001:') && Number.parseInt(value.split(':')[1] || '0', 16) <= 0x01ff) return false // IETF protocol assignments (2001::/23)
     const first = Number.parseInt(value.split(':')[0] || '0', 16)
     return Number.isFinite(first) && first >= 0x2000 && first <= 0x3fff
   }

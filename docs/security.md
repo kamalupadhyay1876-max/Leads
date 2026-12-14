@@ -7,10 +7,9 @@ This document describes the current controls and their boundaries. Passing autom
 - Passwords use scrypt with a per-user salt.
 - Login uses a dummy password verification for unknown accounts to reduce account-enumeration timing differences.
 - Login, verification, reset and sensitive endpoints are rate-limited.
-- Signup requires an available email transport and sends a mailbox-verification link. Login refuses unverified users.
+- Signup does not require email delivery or mailbox verification in this deployment; new accounts are activated during signup.
 - Verification tokens are hashed at rest, single-use and expire after 24 hours.
-- Password-reset tokens are hashed, single-use and expire after 30 minutes. Public responses do not reveal whether an account exists or return reset tokens.
-- A successful password reset changes the password and revokes existing sessions atomically.
+- Password-reset token consumption is implemented, but email delivery is disabled; users cannot currently receive reset links through the hosted UI. Do not advertise password reset as available.
 - Session cookies are HttpOnly, Secure in production and SameSite=Lax. Session tokens are opaque random values; only their hashes are stored.
 - TOTP MFA and one-time recovery codes are implemented. TOTP secrets are encrypted at rest with user-bound authenticated encryption.
 

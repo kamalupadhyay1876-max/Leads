@@ -41,6 +41,33 @@ This document reflects the current implementation. Re-run the checks after every
 8. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
 9. Confirm the repository is private if the source is intended to remain confidential.
 
+## Automated off-site backups (free-first)
+
+The repository includes `.github/workflows/backup.yml`. It runs daily at 02:15 UTC or manually from GitHub Actions. It:
+- uses the PostgreSQL 17 client against the Supabase PostgreSQL 17 database;
+- dumps only the LEads `public` schema (the app does not use Supabase Auth/Storage tables);
+- verifies the archive with `pg_restore --list`;
+- enforces TLS certificate verification using `DATABASE_CA_CERT_BASE64`;
+- uploads to a private Cloudflare R2 bucket, downloads the object again and compares/verifies the remote copy;
+- deletes plaintext temporary files from the ephemeral runner.
+
+R2 encrypts objects at rest with AES-256 and protects transport with TLS. Keep the bucket private; never enable public access. See [R2 data security](https://developers.cloudflare.com/r2/reference/data-security/).
+
+### One-time owner setup
+
+1. Create a Standard R2 bucket, e.g. `leads-backups`. Leave public access disabled.
+2. Create bucket-scoped S3 credentials with only the access needed for that bucket.
+3. In GitHub: **Settings → Secrets and variables → Actions**, add these repository secrets:
+   - `DATABASE_URL_LEAST_PRIVILEGE` (preferred after the restricted DB role is activated; use `DATABASE_URL` only as a temporary fallback);
+   - `DATABASE_CA_CERT_BASE64` (copy the existing CA certificate variable from Railway);
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+4. Add an R2 lifecycle rule for prefix `leads/` to expire objects after 14 days. This bounds storage use.
+5. Run **Actions → LEads database backup → Run workflow** once. Confirm the workflow reports that the remote archive was downloaded and verified.
+
+Cloudflare's current Standard free allowance is 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. Usage beyond the allowance can incur charges; monitor usage. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+
+**Important limitation:** the workflow proves that a remote archive is readable and byte-identical to the uploaded dump. It does not yet perform a full restore into a separate Supabase project. Complete and document that restore drill before treating disaster recovery as verified. The local `scripts/backup.mjs` also writes plaintext archives, but enforces 0700 directory and 0600 file permissions; use only a private persistent encrypted volume for local copies.
+
 ## Single-replica vs scaled deployment
 
 - One replica without Redis: process-local rate limiting; counters reset on restart.

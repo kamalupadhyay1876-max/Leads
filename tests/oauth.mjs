@@ -25,7 +25,7 @@ try {
   assert.equal(google.accessToken, 'access-token')
 
   const meta = await exchangeOAuthCode({
-    provider: 'meta', tokenUrl: 'https://graph.facebook.com/v20.0/oauth/access_token',
+    provider: 'meta', tokenUrl: 'https://graph.facebook.com/v27.0/oauth/access_token',
     clientId: 'meta-client-id', clientSecret: 'meta-client-secret',
     redirectUri: 'https://app.example/api/oauth/meta_lead_ads', code: 'meta-code',
   })

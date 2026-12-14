@@ -6,7 +6,7 @@ export type AuditAction =
   | 'oauth.connected' | 'oauth.revoked' | 'oauth.token_used'
   | 'lead.created' | 'lead.updated' | 'lead.deleted'
   | 'apikey.created' | 'apikey.revoked'
-  | 'auth.email_verified' | 'workspace.switched'
+  | 'auth.email_verified' | 'auth.reset_delivery_unavailable' | 'auth.reset_requested' | 'auth.reset_delivery_failed' | 'workspace.switched'
   | 'payment.submitted' | 'payment.approved' | 'payment.rejected'
   | 'platform.suspended' | 'platform.restored'
   | 'bot.provisioned' | 'platform.bootstrapped'

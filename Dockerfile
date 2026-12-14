@@ -1,11 +1,11 @@
 # ── deps ────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
 # ── build ───────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -13,7 +13,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ── run: Postgres and the app in one container, so a Railway upload just works ──
-FROM node:20-alpine AS run
+FROM node:24-alpine AS run
 RUN apk add --no-cache postgresql postgresql-client su-exec tini && \
     mkdir -p /data && chown -R postgres:postgres /data
 WORKDIR /app

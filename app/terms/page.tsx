@@ -4,12 +4,13 @@ import Link from 'next/link'
 export const metadata: Metadata = { title: 'Terms', description: 'What LEads does, what it does not, and the limits of the service.' }
 
 const sections = [
-  ['What this service does', 'It receives lead data from sources you connect, stores it in your workspace, and shows it to you. It does not contact your customers, run advertising, or make promises on your behalf.'],
-  ['Your data, your database', 'You point LEads at your own Postgres instance. You are the data controller for the leads inside it. If the database is unavailable, the service says so rather than pretending to save.'],
-  ['Accounts and access', 'You are responsible for who you invite and what role you give them. Removing a person deletes their sessions immediately.'],
-  ['Limits', 'No service is perfect. The rate limits, the audit log and the backup you configure are described in the documentation; anything not described there does not exist.'],
-  ['Ending it', 'You can export every lead as CSV at any time. Deleting the workspace deletes the rows; your database backup is yours to manage.'],
-  ['No warranty on fitness', 'This is software you deploy and operate. There is no guarantee of uptime beyond what your host provides.'],
+  ['Service scope', 'The hosted LEads service receives lead data from sources you connect, stores it in the service operator’s workspace database and displays it to authorised workspace members. It does not contact your customers, run advertising or make promises on your behalf.'],
+  ['Your data responsibilities', 'You decide what lead data to collect and are responsible for having a lawful basis, providing required notices and honoring applicable rights. The service operator processes workspace data to provide and secure LEads. Controller/processor terms and a data-processing agreement must be finalised before commercial onboarding.'],
+  ['Storage and providers', 'The hosted application runs on Railway and workspace records are stored in the operator-managed Supabase PostgreSQL database. Resend email delivery and Upstash Redis are not currently configured. The private Cloudflare R2 backup workflow is not active until the operator configures its credentials and enables it.'],
+  ['Accounts and access', 'You are responsible for invitations and role assignments. Workspace access is enforced by server-side authorization. Removing a member revokes their active sessions.'],
+  ['Exports, deletion and backups', 'CSV lead export is available. Individual leads and connector credentials can be deleted. Full workspace deletion is not currently self-service. Off-site backups are not active yet, and a full restore drill has not been completed; do not treat this pilot as the sole copy of your data.'],
+  ['Pilot availability', 'This is a controlled pilot with no uptime SLA. Availability depends on the service operator, Railway and Supabase infrastructure.'],
+  ['Contact and launch conditions', 'A monitored support/privacy contact, complete deletion workflow, retention schedule and data-processing agreement must be published before public commercial onboarding. Do not submit highly sensitive or regulated data to this pilot.'],
 ]
 
 export default function TermsPage() {

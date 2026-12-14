@@ -18,7 +18,8 @@
     "backup": "node scripts/backup.mjs",
     "test:entitlements": "node tests/entitlements.mjs",
     "test:browser": "node tests/browser-audit.mjs",
-    "test:oauth": "node_modules/.bin/esbuild lib/oauth.ts --format=esm --platform=node --outfile=tests/.oauth.mjs --log-level=error && node tests/oauth.mjs && node -e \"require('node:fs').rmSync('tests/.oauth.mjs',{force:true})\""
+    "test:oauth": "node_modules/.bin/esbuild lib/oauth.ts --format=esm --platform=node --outfile=tests/.oauth.mjs --log-level=error && node tests/oauth.mjs && node -e \"require('node:fs').rmSync('tests/.oauth.mjs',{force:true})\"",
+    "predev": "node scripts/copy-css.mjs"
   },
   "dependencies": {
     "next": "15.5.29",

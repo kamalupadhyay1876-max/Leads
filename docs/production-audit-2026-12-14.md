@@ -2,8 +2,8 @@
 
 ## Executive assessment
 
-**Current live production-readiness estimate: 7.7/10.**  
-**Code and engineering foundation estimate: 8.6/10.**
+**Current live production-readiness estimate: 7.8/10.**  
+**Code and engineering foundation estimate: 8.7/10.**
 
 These are engineering assessments, not an independent certification. The live app is healthy, and several high-risk implementation defects have been corrected. It is still a controlled pilot, not a fully verified commercial SaaS.
 
@@ -14,12 +14,12 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `e1fed4688ce2ec892eada45359ab16e3bc659bed` (documentation refresh after PR #48). The application runtime release is `b7630d2d2c5bb95aef159c3f35a8cc516ed5fa62` (PR #48). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `5f14d5a5139b5755342ce0d94f3d5c00c6500eae` (PR #51). Railway is configured for one replica in Singapore; Supabase remains in Sydney. Railway is configured for one replica in Singapore; Supabase remains in Sydney.
 
 Latest main CI passed:
 - Full-history Gitleaks: 686 commits scanned, no unallowlisted leaks found.
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 105 passed, 0 failed.
+- Source-level security assertions: 107 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
 - TypeScript, production build and production-server smoke audit passed.
@@ -31,10 +31,10 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 | Area | Score | Reason |
 |---|---:|---|
 | Architecture and maintainability | 8.2/10 | Real PostgreSQL-backed app, workspace model and structured routes |
-| CI and code quality | 8.8/10 | Multiple test layers, static security checks, dependency audit and production build; Node 24 in CI and all production Docker stages |
-| Authentication and application security | 8.0/10 | Scrypt passwords, hashed sessions, encrypted connector tokens, CSRF/CSP, bounded bodies and rate limits |
+| CI and code quality | 8.9/10 | Multiple test layers, static security checks, dependency audit and production build; Node 24 in CI and all production Docker stages |
+| Authentication and application security | 8.1/10 | Scrypt passwords, hashed sessions, encrypted connector tokens, CSRF/CSP, bounded bodies and rate limits |
 | Database security and tenant isolation | 6.8/10 | Restricted role provisioned but not active; tenant isolation remains application-enforced |
-| Deployment reliability | 8.4/10 | Railway deploy succeeds in Singapore; health and route smoke checks pass |
+| Deployment reliability | 8.5/10 | Railway deploy succeeds in Singapore; health and route smoke checks pass |
 | Performance | 7.5/10 | Moved the app closer to Indian users and the Sydney database; post-move HTTP logs show fast warm responses but the sample is too small for a load claim |
 | Integrations | 6.0/10 | OAuth and Meta code hardened; real provider sandbox credentials and end-to-end flows remain unverified |
 | Backup and recovery | 4.5/10 | R2 workflow exists but is disabled; no real backup or restore drill yet |
@@ -95,28 +95,35 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 - Root cause: production images still used Node 20 after its 2026-04-30 end-of-life date. Node 24 remains a supported LTS line.
 - A regression assertion now fails if the Docker stages drift back to Node 20.
 
+### PR #51 — scheduled workflow sweep hardening
+- Done — merged and deployed as commit `5f14d5a`.
+- The sweep endpoint now enforces a 32-byte minimum secret and constant-time comparison, rate-limits requests by trusted edge IP, and no longer echoes the caller IP.
+- Added two regression assertions; CI, TypeScript, production build and smoke audit passed.
+- Owner configuration remains: set `SWEEP_SECRET` (at least 32 random bytes) and configure a scheduler if idle-lead automations should run without a signed-in user.
+
 ## Live production checks
 
 | Check | Observed result |
 |---|---|
-| Railway deployment | Success on commit `b7630d2`; Node 24 Docker image; Singapore region; one replica; no attached volume |
+| Railway deployment | Success on commit `5f14d5a`; Node 24 Docker image; Singapore region; one replica; no attached volume |
 | `GET /api/health` | HTTP 200; PostgreSQL connected; after region move, Railway HTTP log sample includes 107–144 ms warm health requests and one 1.23 s cold request |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
+| 20 sensitive GET API routes without a session | All returned HTTP 401, including platform admin routes, workspace routes, CRM routes, integrations and account routes |
 | `GET /route-probe.txt` | HTTP 404 |
 | `GET /favicon.svg` | HTTP 200 in Railway HTTP logs |
 | `GET /favicon.ico` | HTTP 308 redirect to the SVG in Railway HTTP logs |
 | Privacy and Terms | Updated pilot notices served successfully |
 | Homepage/signup gate | Homepage says signups paused; `/signup` shows the pause notice; no unusable form is shown |
 | Login/reset gate | `/login` explains signup/reset pause; `/forgot` shows the pause notice; sign-in remains available |
-| Homepage SEO | Source metadata declares index/follow and live `robots.txt` allows `/`; one crawler's page-metadata field reports noindex on all pages. Raw response-header verification is still needed; do not treat the crawler field alone as proof of a production noindex header |
+| Homepage SEO | Browser inspection confirms an actual rendered `<meta name="robots" content="noindex, nofollow">` on `/`, `/login` and `/signup`; no `X-Robots-Tag` header. Source root metadata declares index/follow. Root cause of this source/runtime mismatch is unresolved; do not launch SEO until fixed |
 | Sampled server errors | No confirmed 5xx in the inspected sample; some 499 client-aborted requests |
 
-The app was previously in Railway US East while Supabase was in Sydney. It has now moved to Railway Singapore (the nearest Asia-Pacific region Railway currently offers), reducing geographic distance to India and the database. Post-move server-side HTTP logs show warm health requests around 107–144 ms, with one cold request around 1.23 seconds; this small sample is not a load test. Do not scale replicas until Redis and database connection capacity are ready.
+The app was previously in Railway US East while Supabase was in Sydney. It has now moved to Railway Singapore (the nearest Asia-Pacific region Railway currently offers), reducing geographic distance to India and the database. The new deploy had one transient DNS `EAI_AGAIN` failure resolving the Supabase pooler; the next probes recovered and the latest health is HTTP 200. Do not scale replicas until shared Redis and database connection capacity are ready.
 
 ## Database security finding — important
 
-The previous Railway database login was the Supabase `postgres` role. It was **not** a PostgreSQL superuser, but it had `BYPASSRLS`, `CREATEROLE` and `CREATEDB`. Rotating that password does not remove those privileges. The current Railway variable-name check confirms `DATABASE_URL_LEAST_PRIVILEGE` is still absent.
+The previous Railway database login was the Supabase `postgres` role. It was **not** a PostgreSQL superuser, but it had `BYPASSRLS`, `CREATEROLE` and `CREATEDB`. Rotating that password does not remove those privileges. The current Railway variable-name check confirms `DATABASE_URL_LEAST_PRIVILEGE`, `RESEND_API_KEY`, `MAIL_FROM`, `REDIS_URL` and `SWEEP_SECRET` are still absent.
 
 A restricted role pair has been provisioned and verified in Supabase:
 

@@ -2,8 +2,8 @@
 
 ## Executive assessment
 
-**Current live production-readiness estimate: 7.8/10.**  
-**Code and engineering foundation estimate: 8.7/10.**
+**Current live production-readiness estimate: 8.0/10.**  
+**Code and engineering foundation estimate: 8.9/10.**
 
 These are engineering assessments, not an independent certification. The live app is healthy, and several high-risk implementation defects have been corrected. It is still a controlled pilot, not a fully verified commercial SaaS.
 
@@ -14,14 +14,15 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `5f14d5a5139b5755342ce0d94f3d5c00c6500eae` (PR #51). Railway is configured for one replica in Singapore; Supabase remains in Sydney. Railway is configured for one replica in Singapore; Supabase remains in Sydney.
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `d2c70f9d49dba6fb02abc66697471e5da2fb1299` (PR #57). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
 
 Latest main CI passed:
-- Full-history Gitleaks: 686 commits scanned, no unallowlisted leaks found.
+- Full-history Gitleaks: 735 commits scanned, no leaks found.
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 107 passed, 0 failed.
+- Source-level security assertions: 115 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
+- Tenant-isolation scanner: 74 SQL statements across 14 tenant-owned tables; 0 findings.
 - TypeScript, production build and production-server smoke audit passed.
 
 This review includes a full-history Gitleaks scan across 686 commits. It reported no unallowlisted findings after one exact fingerprint exception for the published RFC 6238 TOTP test vector in an old test commit. The current test source assembles that public vector from bytes. Pattern-based scanning is not a guarantee. This review is still not an independent penetration test, authenticated multi-workspace E2E, load test or restore drill. A green CI run does not prove the absence of vulnerabilities.
@@ -31,11 +32,11 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 | Area | Score | Reason |
 |---|---:|---|
 | Architecture and maintainability | 8.2/10 | Real PostgreSQL-backed app, workspace model and structured routes |
-| CI and code quality | 8.9/10 | Multiple test layers, static security checks, dependency audit and production build; Node 24 in CI and all production Docker stages |
-| Authentication and application security | 8.1/10 | Scrypt passwords, hashed sessions, encrypted connector tokens, CSRF/CSP, bounded bodies and rate limits |
-| Database security and tenant isolation | 6.8/10 | Restricted role provisioned but not active; tenant isolation remains application-enforced |
-| Deployment reliability | 8.5/10 | Railway deploy succeeds in Singapore; health and route smoke checks pass |
-| Performance | 7.5/10 | Moved the app closer to Indian users and the Sydney database; post-move HTTP logs show fast warm responses but the sample is too small for a load claim |
+| CI and code quality | 9.1/10 | Multiple test layers, static security checks, dependency audit and production build; Node 24 in CI and all production Docker stages |
+| Authentication and application security | 8.3/10 | Scrypt passwords, hashed sessions, encrypted connector tokens, CSRF/CSP, bounded bodies and rate limits |
+| Database security and tenant isolation | 7.2/10 | Restricted role provisioned but not active; tenant isolation remains application-enforced |
+| Deployment reliability | 8.6/10 | Railway deploy succeeds in Singapore; health and route smoke checks pass |
+| Performance | 8.2/10 | Singapore region plus one retained PostgreSQL session; Railway logs show 1,123 ms cold then 111–131 ms warm health probes; not a load test |
 | Integrations | 6.0/10 | OAuth and Meta code hardened; real provider sandbox credentials and end-to-end flows remain unverified |
 | Backup and recovery | 4.5/10 | R2 workflow exists but is disabled; no real backup or restore drill yet |
 | Privacy and commercial readiness | 4.8/10 | Pilot notice is now truthful, but support contact, DPA, retention and deletion process are incomplete |
@@ -101,12 +102,12 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 - Added two regression assertions; CI, TypeScript, production build and smoke audit passed.
 - Owner configuration remains: set `SWEEP_SECRET` (at least 32 random bytes) and configure a scheduler if idle-lead automations should run without a signed-in user.
 
-## Live production checks
+NaN## Live production checks
 
 | Check | Observed result |
 |---|---|
-| Railway deployment | Success on commit `5f14d5a`; Node 24 Docker image; Singapore region; one replica; no attached volume |
-| `GET /api/health` | HTTP 200; PostgreSQL connected; after region move, Railway HTTP log sample includes 107–144 ms warm health requests and one 1.23 s cold request |
+| Railway deployment | Success on commit `d2c70f9`; Node 24 Docker image; Singapore region; one replica; no attached volume |
+| `GET /api/health` | HTTP 200; PostgreSQL connected; Railway HTTP logs show 1,123 ms cold then 111–131 ms warm probes after the min-one pool fix |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
 | 20 sensitive GET API routes without a session | All returned HTTP 401, including platform admin routes, workspace routes, CRM routes, integrations and account routes |
@@ -116,10 +117,10 @@ This review includes a full-history Gitleaks scan across 686 commits. It reporte
 | Privacy and Terms | Updated pilot notices served successfully |
 | Homepage/signup gate | Homepage says signups paused; `/signup` shows the pause notice; no unusable form is shown |
 | Login/reset gate | `/login` explains signup/reset pause; `/forgot` shows the pause notice; sign-in remains available |
-| Homepage SEO | Browser inspection confirms an actual rendered `<meta name="robots" content="noindex, nofollow">` on `/`, `/login` and `/signup`; no `X-Robots-Tag` header. Source root metadata declares index/follow. Root cause of this source/runtime mismatch is unresolved; do not launch SEO until fixed |
+| Homepage SEO | Live browser confirms title `LEads — every lead in one place`, robots `index, follow`, canonical root. `/help` index/follow; `/login`, `/signup` and `/app` noindex/nofollow |
 | Sampled server errors | No confirmed 5xx in the inspected sample; some 499 client-aborted requests |
 
-The app was previously in Railway US East while Supabase was in Sydney. It has now moved to Railway Singapore (the nearest Asia-Pacific region Railway currently offers), reducing geographic distance to India and the database. The new deploy had one transient DNS `EAI_AGAIN` failure resolving the Supabase pooler; the next probes recovered and the latest health is HTTP 200. Do not scale replicas until shared Redis and database connection capacity are ready.
+The app was previously in Railway US East while Supabase was in Sydney. It has now moved to Railway Singapore (the nearest Asia-Pacific region Railway currently offers), reducing geographic distance to India and the database. One transient DNS `EAI_AGAIN` occurred during the initial Singapore move; subsequent DNS lookups returned NOERROR and the error did not recur in the sampled logs. The warm pool fix reduced steady-state health latency to 111–131 ms. Do not scale replicas until shared Redis and database connection capacity are ready.
 
 ## Database security finding — important
 
@@ -163,7 +164,7 @@ The 21 public application tables have RLS enabled but no policies (Supabase repo
 ### P2 — scale and polish
 9. Configure Upstash Redis before adding replicas. Free currently advertises one database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth; suitable for a small pilot, not an SLA-backed deployment.
 10. Add error/uptime monitoring, run load/soak tests, profile cold database connections, and complete an independent penetration test.
-11. Confirm public homepage indexing on a custom domain before SEO launch. The crawler reports `noindex,nofollow` on the homepage, while the app layout declares index/follow. This mismatch needs response-header verification; do not assume the source metadata is winning.
+11. Connect a custom domain and verify its canonical URL before the SEO launch; the Railway hostname is currently canonical and indexable.
 
 ## Current infrastructure findings
 

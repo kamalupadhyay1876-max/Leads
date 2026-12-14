@@ -25,6 +25,8 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
 | P2 | Observability and alerting | Not yet complete | Error alerts, uptime alerts, DB saturation signals and rate-limit metrics tested |
 | P2 | Performance/load test | Not yet complete | p50/p95/p99 captured under representative load; no unbounded pool/queue growth |
+| P1 | Publish monitored support/privacy contact and complete DPA/subprocessor/retention review | Owner action required | Public users have a real contact channel and reviewed data-processing terms |
+| P1 | Implement full workspace deletion and backup-retention deletion process | Not yet complete | Owner can delete a workspace and confirm backup copies expire under documented retention |
 | P3 | Billing/entitlement and legal review | Not yet complete | Provider sandbox tests, entitlement tests, terms/privacy review and data deletion/export checks |
 
 ## Free-first provider research

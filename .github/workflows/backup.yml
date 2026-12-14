@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL_LEAST_PRIVILEGE || secrets.DATABASE_URL }}
-      DATABASE_CA_CERT_BASE64: ${{ secrets.DATABASE_CA_CERT_BASE64 }}
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      DATABASE_URL: \${{ secrets.DATABASE_URL_LEAST_PRIVILEGE || secrets.DATABASE_URL }}
+      DATABASE_CA_CERT_BASE64: \${{ secrets.DATABASE_CA_CERT_BASE64 }}
+      R2_ACCOUNT_ID: \${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: \${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: \${{ secrets.R2_BUCKET }}
       AWS_DEFAULT_REGION: auto
     steps:
       - name: Validate required secrets
@@ -32,10 +32,10 @@ jobs:
           set -euo pipefail
           missing=()
           for name in DATABASE_URL DATABASE_CA_CERT_BASE64 R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
-            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+            if [[ -z "\${!name:-}" ]]; then missing+=("$name"); fi
           done
-          if (( ${#missing[@]} )); then
-            printf '::error::Missing required repository secrets: %s\n' "${missing[*]}"
+          if (( \${#missing[@]} )); then
+            printf '::error::Missing required repository secrets: %s\n' "\${missing[*]}"
             exit 1
           fi
 
@@ -45,10 +45,16 @@ jobs:
           set -euo pipefail
           umask 077
           name="leads-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          printf '%s' "$DATABASE_CA_CERT_BASE64" | base64 -d > "$RUNNER_TEMP/supabase-root.crt"
+          chmod 600 "$RUNNER_TEMP/supabase-root.crt"
+          node -e "const u=new URL(process.env.DATABASE_URL);u.searchParams.set('sslmode','verify-full');process.stdout.write('DATABASE_URL='+u.toString()+'\n')" > "$RUNNER_TEMP/db.env"
+          chmod 600 "$RUNNER_TEMP/db.env"
           docker run --rm \
-            -e DATABASE_URL \
+            --env-file "$RUNNER_TEMP/db.env" \
+            -e PGSSLROOTCERT=/tmp/supabase-root.crt \
             -e BACKUP_NAME="$name" \
             -v "$RUNNER_TEMP:/backup" \
+            -v "$RUNNER_TEMP/supabase-root.crt:/tmp/supabase-root.crt:ro" \
             postgres:17-alpine \
             sh -eu -c 'pg_dump --schema=public --format=custom --no-owner --no-privileges --file="/backup/$BACKUP_NAME" "$DATABASE_URL" && pg_restore --list "/backup/$BACKUP_NAME" >/dev/null'
           test -s "$RUNNER_TEMP/$name"
@@ -62,20 +68,20 @@ jobs:
           aws --version
           export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
           export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
-          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          key="leads/$(date -u +%Y/%m/%d)/${BACKUP_NAME}"
-          source_file="$RUNNER_TEMP/${BACKUP_NAME}"
+          endpoint="https://\${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          key="leads/$(date -u +%Y/%m/%d)/\${BACKUP_NAME}"
+          source_file="$RUNNER_TEMP/\${BACKUP_NAME}"
           remote_file="$RUNNER_TEMP/remote-copy.dump"
 
-          aws s3 cp "$source_file" "s3://${R2_BUCKET}/${key}" \
+          aws s3 cp "$source_file" "s3://\${R2_BUCKET}/\${key}" \
             --endpoint-url "$endpoint" --only-show-errors --no-progress
-          aws s3 cp "s3://${R2_BUCKET}/${key}" "$remote_file" \
+          aws s3 cp "s3://\${R2_BUCKET}/\${key}" "$remote_file" \
             --endpoint-url "$endpoint" --only-show-errors --no-progress
 
           cmp "$source_file" "$remote_file"
           docker run --rm -v "$RUNNER_TEMP:/backup" postgres:17-alpine \
             pg_restore --list /backup/remote-copy.dump >/dev/null
-          echo "Private R2 backup uploaded and remote archive verified: ${key}"
+          echo "Private R2 backup uploaded and remote archive verified: \${key}"
 
       - name: Remove temporary plaintext dumps
         if: always()

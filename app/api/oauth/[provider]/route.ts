@@ -4,7 +4,7 @@ import { getSession } from '@/lib/auth'
 import { authorizeUrlFor, specFor, type ConnectorKind } from '@/lib/connectors'
 import { newToken, seal } from '@/lib/crypto'
 import { tx } from '@/lib/db'
-import { clientIp, fail } from '@/lib/http'
+import { clientIp, fail, safe } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
 import { exchangeOAuthCode, type OAuthTokenResult } from '@/lib/oauth'
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 const baseUrl = (req: Request) => (process.env.APP_URL ?? new URL(req.url).origin).replace(/\/+$/, '')
 
-export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
+async function getOAuth(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params
   const spec = specFor(provider as ConnectorKind)
   if (!spec?.oauth) return fail(404, 'unknown_provider', 'That connector has no OAuth flow.')
@@ -97,3 +97,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
 
   return Response.redirect(`${baseUrl(req)}/app?connected=${provider}`, 302)
 }
+
+export const GET = safe(getOAuth)

@@ -1,7 +1,7 @@
 import { Pool } from 'pg'
 import { buildPostgresConnectionOptions } from './db-config'
 
-const url = process.env.DATABASE_URL_LEAST_PRIVILEGE ?? process.env.DATABASE_URL
+const url = process.env.DATABASE_URL_LEAST_PRIVILEGE || process.env.DATABASE_URL
 const requiresLeastPrivilegeRole = Boolean(process.env.DATABASE_URL_LEAST_PRIVILEGE)
 
 /** Safe diagnostics for PostgreSQL failures. Never log connection strings or credentials. */

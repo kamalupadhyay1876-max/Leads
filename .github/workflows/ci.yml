@@ -51,7 +51,7 @@ jobs:
           scan_status=$?
           set -e
           if [ -s "$report" ]; then
-            jq -c '.[] | {rule: .RuleID, file: .File, commit: .Commit, line: .StartLine, description: .Description}' "$report"
+            jq -c '.[] | {rule: .RuleID, file: .File, commit: .Commit, line: .StartLine, fingerprint: .Fingerprint, description: .Description}' "$report"
           fi
           exit "$scan_status"
 

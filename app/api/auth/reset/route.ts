@@ -65,6 +65,7 @@ export async function POST(req: Request) {
     return json(generic)
   }
 
+  const resetToken = parsed.data.token
   const passwordHash = await hashPassword(parsed.data.password)
   // Consume the one-time token, update the password and revoke old sessions atomically.
   // Concurrent requests cannot both win the same unused reset token.
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
       `update password_resets set used_at = now()
         where token_hash = $1 and used_at is null and expires_at > now()
         returning id, user_id`,
-      [hashToken(parsed.data.token)],
+      [hashToken(resetToken)],
     )).rows[0] as { id: string; user_id: string } | undefined
     if (!consumed) return null
     await client.query(`update users set password_hash = $1 where id = $2`, [passwordHash, consumed.user_id])

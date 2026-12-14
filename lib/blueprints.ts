@@ -171,7 +171,7 @@ export const BLUEPRINTS: Blueprint[] = [
       trigger: { kind: 'lead.stage_changed', to: 'qualified' }, conditions: [],
       actions: [{ kind: 'whatsapp.send', template: 'Good news {{name}} — we can help. Next: we confirm a time, then send a written quote. Anything you want included before I do?' }],
     },
-  },,
+  },
 
   // AI-assisted sales operations. These are single-pass, auditable AI steps, not autonomous agents.
   {
@@ -259,18 +259,18 @@ export const BLUEPRINTS: Blueprint[] = [
       actions: [{ kind: 'notify.app', message: 'New Instagram enquiry: {{name}} · {{phone}}' }] },
   },
   {
-    id: 'email-missing-review', name: 'Flag leads missing email', category: 'Team',
-    blurb: 'Creates an in-app task signal when an enquiry has no email address.',
+    id: 'email-contact-ready', name: 'Flag leads with an email contact', category: 'Team',
+    blurb: 'Highlights enquiries that include an email address for follow-up.',
     needs: [],
-    graph: { trigger: { kind: 'lead.created' }, conditions: [{ field: 'email', op: 'exists', value: '' }],
-      actions: [{ kind: 'notify.app', message: 'Contact detail incomplete: {{name}} has no email address.' }] },
+    graph: { trigger: { kind: 'lead.created' }, conditions: [{ field: 'email', op: 'exists' }],
+      actions: [{ kind: 'notify.app', message: 'Email contact available for follow-up: {{name}}.' }] },
   },
   {
-    id: 'phone-missing-review', name: 'Flag leads missing phone', category: 'Team',
-    blurb: 'Surfaces leads without a phone number so the team can enrich the record before calling.',
+    id: 'phone-contact-ready', name: 'Flag leads with a phone contact', category: 'Team',
+    blurb: 'Highlights enquiries that include a phone number for calling.',
     needs: [],
-    graph: { trigger: { kind: 'lead.created' }, conditions: [{ field: 'phone', op: 'exists', value: '' }],
-      actions: [{ kind: 'notify.app', message: 'Contact detail incomplete: {{name}} has no phone number.' }] },
+    graph: { trigger: { kind: 'lead.created' }, conditions: [{ field: 'phone', op: 'exists' }],
+      actions: [{ kind: 'notify.app', message: 'Phone contact available for follow-up: {{name}}.' }] },
   },
   {
     id: 'qualified-stage-alert', name: 'Qualified lead team alert', category: 'Team',

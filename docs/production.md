@@ -49,3 +49,8 @@ npm run audit https://your-app
 ```
 
 Then sign up, add three leads by hand, open `/app/pipeline`, move one forward, mark one lost and give a reason, and check `/app/reports` shows a win rate.
+
+
+## Supabase-backed Railway deployment
+
+For production with Supabase, apply and verify database migrations before deploying the application. Set SCHEMA_MANAGED_EXTERNALLY=true so the web process does not run DDL at request time. Use the exact Supabase Session Pooler URI copied from the Connect dialog when Railway requires IPv4. Keep DATABASE_SSL_REJECT_UNAUTHORIZED=true, retain the existing ENCRYPTION_KEY, and set PLATFORM_ADMIN_EMAIL for the intended platform owner. See docs/deploy-railway.md.

@@ -72,6 +72,8 @@ async function getOAuth(req: Request, { params }: { params: Promise<{ provider: 
       code,
     })
   } catch {
+    jar.delete('leads_oauth')
+    jar.delete('leads_oauth_label')
     return fail(502, 'exchange_failed', 'The provider could not complete the token exchange. Start the connection again.')
   }
 

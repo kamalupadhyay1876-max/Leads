@@ -36,6 +36,11 @@ export function pool(): Pool {
       // 20–30 tenants share this. Ten connections, and every one of them is on a leash: a runaway
       // query is cancelled by the server, not left holding a slot until someone notices.
       max: 10,
+      // Keep one verified TLS session warm: a cold Supabase pooler handshake was dominating
+      // the health endpoint even though pg_stat_statements measured SELECT 1 at ~0.01 ms.
+      min: 1,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
       statement_timeout: 15_000,

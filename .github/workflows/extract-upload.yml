@@ -44,7 +44,7 @@ jobs:
                   normalized = name.replace("\\", "/")
                   path = pathlib.PurePosixPath(normalized)
                   mode = (item.external_attr >> 16) & 0o170000
-                  if path.is_absolute() or ".." in path.parts or normalized.startswith("/") or "\\\\" in name or (path.parts and ":" in path.parts[0]) or "\x00" in name:
+          if path.is_absolute() or ".." in path.parts or normalized.startswith("/") or (path.parts and ":" in path.parts[0]) or "\x00" in name:
                       raise SystemExit(f"Unsafe archive path rejected: {name!r}")
                   if mode == stat.S_IFLNK:
                       raise SystemExit(f"Archive symlink rejected: {name!r}")

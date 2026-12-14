@@ -66,6 +66,7 @@ check('local backups require verified TLS by default', read('scripts/backup.mjs'
 check('scheduled backup workflow uses PostgreSQL 17 and private R2', read('.github/workflows/backup.yml').includes('postgres:17-alpine') && read('.github/workflows/backup.yml').includes('r2.cloudflarestorage.com'))
 check('restricted runtime database roles can be recreated after restore', read('db/roles/production-runtime.sql').includes('CREATE ROLE leads_runtime NOLOGIN NOINHERIT BYPASSRLS') && read('db/roles/production-runtime.sql').includes('ALTER ROLE leads_runtime_login SET role = \'leads_runtime\''))
 check('scheduled backup verifies the remote copy and does not publish artifacts', read('.github/workflows/backup.yml').includes('cmp "$source_file" "$remote_file"') && !read('.github/workflows/backup.yml').includes('upload-artifact'))
+check('backup containers run as the runner UID, not root', read('.github/workflows/backup.yml').includes('--user "$(id -u):$(id -g)"'))
 check('backup workflow requires a database CA certificate', read('.github/workflows/backup.yml').includes('DATABASE_CA_CERT_BASE64'))
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))

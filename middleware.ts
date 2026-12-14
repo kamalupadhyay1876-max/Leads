@@ -9,23 +9,6 @@ import { NextResponse, type NextRequest } from 'next/server'
  */
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
-  if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
-    const internalHeaders = [
-      'x-middleware-rewrite', 'x-middleware-redirect', 'x-middleware-next',
-      'x-middleware-subrequest', 'x-invoke-path', 'x-invoke-query',
-      'x-now-route-matches', 'x-nextjs-matched-path',
-    ]
-    console.info('[route-diagnostic] middleware-pass', {
-      pathname,
-      method: request.method,
-      host: request.headers.get('host'),
-      forwardedHost: request.headers.get('x-forwarded-host'),
-      forwardedProto: request.headers.get('x-forwarded-proto'),
-      originalUrl: request.headers.get('x-original-url'),
-      rewriteUrl: request.headers.get('x-rewrite-url'),
-      internalHeaders: Object.fromEntries(internalHeaders.map((name) => [name, request.headers.get(name)])),
-    })
-  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const isDev = process.env.NODE_ENV !== 'production'
 
@@ -58,15 +41,6 @@ export function middleware(request: NextRequest) {
   headers.set('content-security-policy', csp)
 
   const response = NextResponse.next({ request: { headers } })
-  if (pathname === '/login' || pathname === '/signup' || pathname === '/') {
-    response.headers.set('x-leads-middleware-pass', '1')
-    console.info('[route-diagnostic] middleware-response', {
-      pathname,
-      status: response.status,
-      location: response.headers.get('location'),
-      next: response.headers.get('x-middleware-next'),
-    })
-  }
   response.headers.set('content-security-policy', csp)
   return response
 }

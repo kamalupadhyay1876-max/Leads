@@ -24,10 +24,12 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
 | P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
+| P1 | Move tenant isolation to database-enforced RLS | Not yet complete | Add transaction-scoped workspace context and per-table policies; remove `BYPASSRLS` only after negative cross-tenant tests pass |
 | P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
 | P2 | Observability and alerting | Not yet complete | Error alerts, uptime alerts, DB saturation signals and rate-limit metrics tested |
 | P2 | Performance/load test | Not yet complete | p50/p95/p99 captured under representative load; no unbounded pool/queue growth |
+| P2 | Resolve homepage `noindex,nofollow` mismatch | Not yet complete | Verify response headers and custom-domain indexing; public homepage becomes indexable while auth pages remain noindex |
 | P1 | Publish monitored support/privacy contact and complete DPA/subprocessor/retention review | Owner action required | Public users have a real contact channel and reviewed data-processing terms |
 | P1 | Implement full workspace deletion and backup-retention deletion process | Not yet complete | Owner can delete a workspace and confirm backup copies expire under documented retention |
 | P3 | Billing/entitlement and legal review | Not yet complete | Provider sandbox tests, entitlement tests, terms/privacy review and data deletion/export checks |
@@ -43,8 +45,8 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 ## Safe execution order
 
-1. PR #36, #37 and #38 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
-2. PR #39, #41 and #43 are merged/deployed: CI runs on Node 24, obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready.
+1. PR #35, #36, #37, #38, #41, #43 and #46 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
+2. PR #39, #41, #43 and #46 are merged/deployed: CI runs on Node 24, full-history Gitleaks scanning passes, obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready.
 3. Set a password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
 4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.
 5. Make the GitHub repository private and enable main-branch protection with required CI checks.

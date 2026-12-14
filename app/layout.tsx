@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next'
-import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'LEads — every lead in one place', template: '%s · LEads' },
@@ -14,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
-        {process.env.NODE_ENV === 'production' ? <link rel="stylesheet" href="/leads.css" /> : null}
+        <link rel="stylesheet" href="/leads.css" />
       </head>
       <body>{children}</body>
     </html>

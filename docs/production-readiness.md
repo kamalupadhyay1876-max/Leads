@@ -1,0 +1,52 @@
+# LEads production-readiness execution plan
+
+Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and Railway evidence available at this review. Do not mark a provider integration complete until it has been exercised end-to-end.
+
+## Release ledger
+
+| Priority | Work | Status | Acceptance evidence |
+| --- | --- | --- | --- |
+| P0 | Bounded request-body parsing across API routes | Done — PR #35 merged and deployed | CI tests/build/smoke audit passed on merge commit |
+| P0 | Redis atomic limiter and fail-closed behavior when configured | Done in code — PR #35 deployed | Unit/security tests pass; Redis provider still not configured |
+| P0 | Encrypt TOTP secrets and harden CSV import/export | Done in code — PR #35 deployed | Regression tests pass; authenticated MFA/import flows still require live test |
+| P1 | Correct production/security documentation | In PR #36 | CI and deployment must pass |
+| P1 | Remove public route-probe artifact | In PR #36 | `GET /route-probe.txt` must return 404 after deployment |
+| P1 | Add first-party favicon | In PR #36 | `GET /favicon.svg` returns 200; no favicon 404s |
+| P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
+| P1 | Database backup + isolated restore drill | Blocked on backup destination and owner approval | Encrypted off-site backup exists; restore to a separate DB passes; recovery steps recorded |
+| P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
+| P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
+| P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
+| P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
+| P2 | Observability and alerting | Not yet complete | Error alerts, uptime alerts, DB saturation signals and rate-limit metrics tested |
+| P2 | Performance/load test | Not yet complete | p50/p95/p99 captured under representative load; no unbounded pool/queue growth |
+| P3 | Billing/entitlement and legal review | Not yet complete | Provider sandbox tests, entitlement tests, terms/privacy review and data deletion/export checks |
+
+## Free-first provider research
+
+These are published free tiers checked on 2026-12-14. Free tiers can change and are not uptime guarantees.
+
+- **Email — Resend Free:** currently advertises 3,000 transactional emails/month, capped at 100/day, with up to 3 domains. A sending domain must be verified. LEads needs `RESEND_API_KEY` and a verified `MAIL_FROM` address. See [Resend pricing](https://resend.com/pricing).
+- **Shared rate-limit store — Upstash Redis Free:** currently advertises one free database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth. LEads uses the Redis REST endpoint with `REDIS_URL` and optional `REDIS_TOKEN`; the endpoint must support `EVAL`. See [Upstash Redis pricing](https://upstash.com/pricing/redis).
+- **Off-site backup target — Cloudflare R2 Standard:** currently includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. This is a storage target, not a turnkey backup service; credentials, encryption, retention and restore testing still need to be implemented. See [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
+- **Database backup constraint — Supabase Free:** automatic backups and PITR are not included. Manual exports through Supabase CLI are available; do not claim automated recovery until an independent scheduled backup and restore are proven. See [Supabase Free backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups) and [backup docs](https://supabase.com/docs/guides/platform/backups).
+
+## Safe execution order
+
+1. Merge and deploy PR #36 only after both CI workflows pass.
+2. Verify the deployed release: health endpoint, root/login/signup, favicon and removal of the probe file. Confirm no new 5xx in Railway logs.
+3. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
+4. Make the repository private before placing any customer-related deployment artefacts or test evidence in GitHub.
+5. Configure an encrypted off-site backup target, schedule exports, and restore into a separate Supabase project/database before relying on it.
+6. Add Upstash Redis before enabling multiple app replicas. Test Redis outage and ensure protected requests fail closed.
+7. Run authenticated two-workspace E2E and adversarial authorization tests with disposable accounts. Clean all test records afterward.
+8. Add monitoring and run representative load/soak tests before opening wider customer access.
+
+## Hard safety rules
+
+- Never paste production secrets into chat, issues, PR descriptions or logs.
+- Never upload production database dumps to a public repository or public Actions artefact.
+- Never test destructive workflows against real customer workspaces.
+- Do not rotate `ENCRYPTION_KEY` casually: existing encrypted connector/TOTP values may become unreadable. Use a planned migration/re-encryption procedure.
+- Do not increase replicas until shared Redis rate limiting and database pool capacity are reviewed.
+- A green CI build is not a penetration test, backup restore drill, or proof of zero vulnerabilities.

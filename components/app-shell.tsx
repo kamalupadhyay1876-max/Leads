@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { WorkspaceSwitcher } from './workspace-switcher'
-import { NotificationBell } from './notification-bell'
 
 const groups = [
   { title: 'WORK', items: [
@@ -172,7 +171,7 @@ export function PageHead({ title, blurb, right }: { title: string; blurb?: strin
         <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-ink">{title}</h1>
         {blurb && <p className="mt-1 max-w-[46rem] text-[13px] leading-relaxed text-ink2">{blurb}</p>}
       </div>
-      <div className="flex items-center gap-2">{right}<NotificationBell /></div>
+      <div className="flex items-center gap-2">{right}</div>
     </header>
   )
 }

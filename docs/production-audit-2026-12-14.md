@@ -14,12 +14,12 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `b7630d2d2c5bb95aef159c3f35a8cc516ed5fa62` (PR #48 merged and deployed). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live deployment is `e1fed4688ce2ec892eada45359ab16e3bc659bed` (documentation refresh after PR #48). The application runtime release is `b7630d2d2c5bb95aef159c3f35a8cc516ed5fa62` (PR #48). Railway is configured for one replica in Singapore; Supabase remains in Sydney.
 
 Latest main CI passed:
 - Full-history Gitleaks: 686 commits scanned, no unallowlisted leaks found.
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 104 passed, 0 failed.
+- Source-level security assertions: 105 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
 - TypeScript, production build and production-server smoke audit passed.

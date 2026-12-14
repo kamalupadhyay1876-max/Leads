@@ -9,6 +9,8 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P0 | Bounded request-body parsing across API routes | Done — PR #35 merged and deployed | CI tests/build/smoke audit passed on merge commit |
 | P0 | Redis atomic limiter and fail-closed behavior when configured | Done in code — PR #35 deployed | Unit/security tests pass; Redis provider still not configured |
 | P0 | Encrypt TOTP secrets and harden CSV import/export | Done in code — PR #35 deployed | Regression tests pass; authenticated MFA/import flows still require live test |
+| P0 | Correct OAuth exchange transport, atomic persistence and rate limits on sensitive actions | In PR #37 | OAuth mock tests pass; live Google/Meta sandbox callback still needs owner credentials |
+| P1 | Move Meta app-secret probe out of query strings and upgrade Graph API to v27.0 | In PR #37 | Static regression checks pass; real Meta sandbox verification still required |
 | P1 | Correct production/security documentation | In PR #36 | CI and deployment must pass |
 | P1 | Remove public route-probe artifact | In PR #36 | `GET /route-probe.txt` must return 404 after deployment |
 | P1 | Add first-party favicon | In PR #36 | `GET /favicon.svg` returns 200; no favicon 404s |

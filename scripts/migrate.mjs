@@ -6,6 +6,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import pg from 'pg'
 
+if (process.env.SCHEMA_MANAGED_EXTERNALLY === 'true') {
+  console.log('[migrate] schema is managed externally; skipping runtime DDL')
+  process.exit(0)
+}
+
 const url = process.env.DATABASE_URL
 if (!url) {
   console.error('[migrate] DATABASE_URL is not set')
@@ -16,7 +21,7 @@ const attempts = Number(process.env.MIGRATE_ATTEMPTS ?? 20)
 const sql = await fs.readFile(path.join(process.cwd(), 'db', 'schema.sql'), 'utf8')
 
 for (let attempt = 1; attempt <= attempts; attempt += 1) {
-  const client = new pg.Client({ connectionString: url, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false } })
+  const client = new pg.Client({ connectionString: url, ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } })
   try {
     await client.connect()
     await client.query(sql)

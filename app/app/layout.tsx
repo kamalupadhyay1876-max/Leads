@@ -12,12 +12,6 @@ export const dynamic = 'force-dynamic'
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const requestHeaders = await headers()
   const originalPath = requestHeaders.get('x-leads-original-path') ?? ''
-  console.info(`[route-diagnostic] workspace-layout-path original=${JSON.stringify(originalPath)} protected=${originalPath === '/app' || originalPath.startsWith('/app/')}`)
-  console.info('[route-diagnostic] workspace-layout-render', {
-    originalPath,
-    host: requestHeaders.get('host'),
-    middlewareRewrite: requestHeaders.get('x-middleware-rewrite'),
-  })
   // Defence in depth: this layout must never gate public pages. Middleware overwrites this
   // request header from the actual URL path, so a caller cannot spoof the route classification.
   if (originalPath !== '/app' && !originalPath.startsWith('/app/')) return children

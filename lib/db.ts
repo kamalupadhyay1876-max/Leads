@@ -14,8 +14,8 @@ export function databaseErrorSummary(error: unknown) {
     hostname: typeof value.hostname === 'string' ? value.hostname : undefined,
     port: typeof value.port === 'number' || typeof value.port === 'string' ? value.port : undefined,
     message: rawMessage
-      .replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi, 'postgres://[redacted]')
-      .replace(/password\\s*=\\s*[^\\s,;]+/gi, 'password=[redacted]')
+      .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, 'postgres://[redacted]')
+      .replace(/password\s*=\s*[^\s,;]+/gi, 'password=[redacted]')
       .slice(0, 300),
   }
 }

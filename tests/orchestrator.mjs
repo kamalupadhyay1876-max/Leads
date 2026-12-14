@@ -1,8 +1,7 @@
 /**
- * The condition matcher is the part of the engine that decides whether a workflow fires at all.
- * A wrong `gt` on `value` means a 50,000-rupee enquiry gets the same treatment as a 500-rupee one.
+ * Workflow conditions, validation, safe previews, and shipped templates.
  */
-import { matches, validateGraph, render } from './.workflow-logic.mjs'
+import { matches, validateGraph, render, previewWorkflow } from './.workflow-logic.mjs'
 
 let pass = 0, fail = 0
 const check = (name, ok, detail = '') => { ok ? (pass++, console.log(`  ok   ${name}`)) : (fail++, console.log(`  FAIL ${name} ${detail}`)) }
@@ -24,8 +23,20 @@ check('value as a string still compares numerically', matches({ ...lead, value: 
 check('a graph without a trigger is rejected', validateGraph({ actions: [{ kind: 'notify.owner' }] }).ok === false)
 check('a graph without actions is rejected', validateGraph({ trigger: { kind: 'lead.created' }, actions: [] }).ok === false)
 check('more than ten actions is rejected', validateGraph({ trigger: { kind: 'lead.created' }, actions: Array(11).fill({ kind: 'notify.owner' }) }).ok === false)
+check('more than ten conditions is rejected', validateGraph({ trigger: { kind: 'lead.created' }, conditions: Array(11).fill({ field: 'value', op: 'gt', value: 1 }), actions: [{ kind: 'notify.owner' }] }).ok === false)
 check('an unknown trigger is rejected', validateGraph({ trigger: { kind: 'lead.exploded' }, actions: [{ kind: 'notify.owner' }] }).ok === false)
-check('a sane graph passes', validateGraph({ trigger: { kind: 'lead.created' }, conditions: [], actions: [{ kind: 'notify.owner' }] }).ok === true)
+check('an unknown condition field is rejected', validateGraph({ trigger: { kind: 'lead.created' }, conditions: [{ field: 'password', op: 'eq', value: 'x' }], actions: [{ kind: 'notify.owner' }] }).ok === false)
+check('a sane graph passes', validateGraph({ trigger: { kind: 'lead.created' }, conditions: [], actions: [{ kind: 'notify.owner', message: 'New lead' }] }).ok === true)
+
+const graph = { trigger: { kind: 'lead.created' }, conditions: [{ field: 'value', op: 'gt', value: 10000 }], actions: [{ kind: 'whatsapp.send', template: 'Hi {{name}}' }, { kind: 'lead.stage', stage: 'contacted' }] }
+const preview = previewWorkflow(graph, lead)
+check('workflow preview validates a real graph', preview.ok === true)
+check('workflow preview evaluates conditions', preview.ok && preview.matched === true)
+check('workflow preview returns ordered actions', preview.ok && preview.actions.length === 2 && preview.actions[0].step === 1 && preview.actions[1].step === 2)
+check('workflow preview flags a configured WhatsApp action', preview.ok && preview.actions[0].configured === true)
+const noMatch = previewWorkflow({ ...graph, conditions: [{ field: 'value', op: 'gt', value: 50000 }] }, lead)
+check('workflow preview reports non-matching conditions', noMatch.ok && noMatch.matched === false)
+check('invalid condition values are rejected', validateGraph({ trigger: { kind: 'lead.created' }, conditions: [{ field: 'value', op: 'gt' }], actions: [{ kind: 'notify.owner', message: 'x' }] }).ok === false)
 
 // templating: a message must never go out with a raw placeholder in it
 check('{{name}} is replaced', render('Hi {{name}}', lead) === 'Hi Rohit Sharma')

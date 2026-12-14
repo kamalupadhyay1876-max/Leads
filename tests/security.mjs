@@ -35,7 +35,7 @@ check('comparison is constant time', crypto.includes('timingSafeEqual'))
 check('leftover public diagnostic probe is absent', !fs.existsSync('public/route-probe.txt'))
 check('first-party favicon is present and wired into metadata', fs.existsSync('public/favicon.svg') && read('app/layout.tsx').includes("icons: { icon: '/favicon.svg' }"))
 check('security docs disclose that the privileged runtime DB role bypasses RLS', read('docs/security.md').includes('bypasses RLS'))
-check('production docs require a restore drill, not just backups', read('docs/production.md').includes('Perform a restore into a separate database'))
+check('production docs require a restore drill, not just backups', read('docs/production.md').toLowerCase().includes('perform a restore into a separate database'))
 
 check('runtime database prefers the restricted URL when configured', read('lib/db.ts').includes('DATABASE_URL_LEAST_PRIVILEGE || process.env.DATABASE_URL'))
 check('environment validation accepts the restricted DB URL without legacy URL', read('lib/env.ts').includes("process.env.DATABASE_URL_LEAST_PRIVILEGE ? 'DATABASE_URL_LEAST_PRIVILEGE' : 'DATABASE_URL'"))

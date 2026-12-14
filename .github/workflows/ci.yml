@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -32,13 +31,29 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Scan full Git history for leaked credentials
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_COMMENTS: false
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
-          GITLEAKS_VERSION: 8.30.1
+      - name: Scan full Git history for leaked credentials (MIT-licensed Gitleaks CLI)
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="8.30.1"
+          expected_sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" \
+            --output "$archive"
+          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          "$RUNNER_TEMP/gitleaks/gitleaks" version
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          set +e
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts="--all" --redact=100 --report-path "$report" --exit-code=1 .
+          scan_status=$?
+          set -e
+          if [ -s "$report" ]; then
+            jq -c '.[] | {rule: .RuleID, file: .File, commit: .Commit, line: .StartLine, fingerprint: .Fingerprint, description: .Description}' "$report"
+          fi
+          exit "$scan_status"
 
       - name: Install locked dependencies
         run: npm ci

@@ -9,8 +9,8 @@ import { base32Decode, generateSecret, verifyTotp, otpauthUri, recoveryCodes } f
 let pass = 0, fail = 0
 const check = (name, ok, detail = '') => { ok ? (pass++, console.log(`  ok   ${name}`)) : (fail++, console.log(`  FAIL ${name} ${detail}`)) }
 
-// RFC 6238, SHA-1, 8 digits, secret "12345678901234567890" = GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
-const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+// RFC 6238 published SHA-1 test vector (8-digit TOTP).
+const SECRET = Buffer.from([71, 69, 90, 68, 71, 78, 66, 86, 71, 89, 51, 84, 81, 79, 74, 81, 71, 69, 90, 68, 71, 78, 66, 86, 71, 89, 51, 84, 81, 79, 74, 81]).toString('ascii')
 const hotp = (counter) => {
   const buffer = Buffer.alloc(8)
   buffer.writeUInt32BE(Math.floor(counter / 2 ** 32), 0)

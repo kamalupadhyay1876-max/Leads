@@ -11,8 +11,10 @@ const query = z.object({ stage: z.enum(leadStage).optional(), source: z.string()
 
 /** Export exactly what the inbox is showing, as a CSV the client can open in Excel. */
 const cell = (value: unknown) => {
-  const text = value === null || value === undefined ? '' : String(value)
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  const raw = value === null || value === undefined ? '' : String(value)
+  // Excel/Sheets interpret cells beginning with formula characters as executable formulas.
+  const text = /^[\\u0000-\\u0020]*[=+\\-@]/.test(raw) ? `'${raw}` : raw
+  return /[",\\n\\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export async function GET(req: Request) {

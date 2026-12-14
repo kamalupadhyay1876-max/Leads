@@ -14,11 +14,11 @@ These are engineering assessments, not an independent certification. The live ap
 
 ## Evidence and scope
 
-Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `b2d1ee4587391138ac285ed0a6a6dbe23e73ba0e` (PR #41 merged and deployed).
+Reviewed the GitHub source and PR diffs, CI results, Railway deployment state and sampled HTTP/deploy logs, Supabase role/table grants and advisors, and public production routes. The latest inspected live commit is `fca444d6c6aee2e6b95f9df48bed0367e5a06d08` (PR #43 merged and deployed).
 
 Latest main CI passed:
 - Dependency install/audit: 0 known vulnerabilities reported by `npm audit --audit-level=low`.
-- Source-level security assertions: 100 passed, 0 failed.
+- Source-level security assertions: 102 passed, 0 failed.
 - Additional suites: 35, 10 and 128 passed, 0 failed.
 - OAuth exchange tests: 4 passed.
 - TypeScript, production build and production-server smoke audit passed.
@@ -79,11 +79,15 @@ This review is not a full-history secret scan, independent penetration test, aut
 - The API already returned `503 email_unavailable` before creating an account; the UI now explains that state clearly.
 - Removed the false homepage claim that the hosted deployment runs on the customer's own Postgres.
 
+### PR #43 — email-dependent authentication UX
+- Done — merged and deployed. The login page hides signup/password-reset links while email is unavailable, and the forgot-password page shows a clear pause notice instead of an unusable form.
+- Existing login remains available; the reset API remains enumeration-safe and does not create reset tokens without a working mail transport.
+
 ## Live production checks
 
 | Check | Observed result |
 |---|---|
-| Railway deployment | Success on commit `b2d1ee4` |
+| Railway deployment | Success on commit `fca444d` |
 | `GET /api/health` | HTTP 200; PostgreSQL connected |
 | `GET /api/leads` without a session | HTTP 401 |
 | `GET /api/apikeys` without a session | HTTP 401 |
@@ -92,6 +96,7 @@ This review is not a full-history secret scan, independent penetration test, aut
 | `GET /favicon.ico` | HTTP 308 redirect to the SVG in Railway HTTP logs |
 | Privacy and Terms | Updated pilot notices served successfully |
 | Homepage/signup gate | Homepage says signups paused; `/signup` shows the pause notice; no unusable form is shown |
+| Login/reset gate | `/login` explains signup/reset pause; `/forgot` shows the pause notice; sign-in remains available |
 | Sampled server errors | No confirmed 5xx in the inspected sample; some 499 client-aborted requests |
 
 The cold health probe took about 2.4 seconds in one sample. This is not proof of a slow SQL query; it needs connection-pool and cold-start profiling. The app should not scale replicas until Redis and database connection capacity are ready.

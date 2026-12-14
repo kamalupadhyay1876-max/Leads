@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { audit } from '@/lib/audit'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, json, notConfigured, readJsonObject, readFormData, readTextBody } from '@/lib/http'
@@ -5,6 +6,7 @@ import { limit } from '@/lib/ratelimit'
 import { hasDb } from '@/lib/db'
 import { leadQuota } from '@/lib/limits'
 import { emit } from '@/lib/orchestrator'
+import { resolveCredential } from '@/lib/settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -94,14 +96,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
 export async function GET(req: Request, { params }: { params: Promise<{ key: string }> }) {
   if (!hasDb()) return notConfigured()
   const { key } = await params
+  const ip = clientIp(req)
+  const gate = await limit(`hook-verify:${key}:${ip}`, 10, 60_000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many verification attempts.')
+
   const url = new URL(req.url)
   const mode = url.searchParams.get('hub.mode')
-  const token = url.searchParams.get('hub.verify_token')
+  const token = url.searchParams.get('hub.verify_token') ?? ''
   const challenge = url.searchParams.get('hub.challenge') ?? ''
+  if (mode !== 'subscribe' || token.length === 0 || token.length > 512 || challenge.length > 1024) {
+    return fail(403, 'verify_failed', 'Verification token does not match.')
+  }
 
-  const connector = await one<{ id: string }>(`select id from connectors where hook_key = $1 and revoked_at is null`, [key])
+  const connector = await one<{ id: string; workspace_id: string }>(
+    `select id, workspace_id from connectors where hook_key = $1 and revoked_at is null`, [key],
+  )
   if (!connector) return fail(404, 'unknown_hook', 'This intake URL is not active.')
-  if (mode !== 'subscribe' || !token || token !== process.env.WHATSAPP_VERIFY_TOKEN) return fail(403, 'verify_failed', 'Verification token does not match.')
+  const expectedToken = await resolveCredential(connector.workspace_id, 'WHATSAPP_VERIFY_TOKEN').catch(() => null)
+  const provided = Buffer.from(token)
+  const expected = Buffer.from(expectedToken ?? '')
+  const matches = expected.length > 0 && provided.length === expected.length && timingSafeEqual(provided, expected)
+  if (!matches) return fail(403, 'verify_failed', 'Verification token does not match.')
 
-  return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } })
+  return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
 }

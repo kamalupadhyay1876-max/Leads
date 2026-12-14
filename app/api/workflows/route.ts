@@ -1,7 +1,7 @@
 import { audit } from '@/lib/audit'
 import { getSession } from '@/lib/auth'
 import { hasDb, q } from '@/lib/db'
-import { clientIp, fail, guard, json, notConfigured } from '@/lib/http'
+import { clientIp, fail, guard, json, notConfigured, readJsonObject } from '@/lib/http'
 import { validateGraph } from '@/lib/orchestrator'
 import { getEntitlement, upgradeHint } from '@/lib/entitlements'
 
@@ -35,7 +35,9 @@ export async function POST(req: Request) {
     return fail(402, 'payment_required', `automations needs an active plan. ${upgradeHint}`)
   }
 
-  const body = (await req.json().catch(() => ({}))) as { name?: string; graph?: unknown; enabled?: boolean }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { name?: string; graph?: unknown; enabled?: boolean }
   const name = (body.name ?? '').trim()
   if (name.length < 2) return fail(422, 'bad_name', 'Give the automation a name.')
   const valid = validateGraph(body.graph)
@@ -57,7 +59,9 @@ export async function PATCH(req: Request) {
   if (session.role === 'member') return fail(403, 'forbidden', 'Only an owner or admin can change automations.')
   if (!hasDb()) return notConfigured()
 
-  const body = (await req.json().catch(() => ({}))) as { id?: string; enabled?: boolean; name?: string; graph?: unknown }
+  const parsedBody = await readJsonObject(req)
+  if (!parsedBody.ok) return parsedBody.response
+  const body = parsedBody.data as { id?: string; enabled?: boolean; name?: string; graph?: unknown }
   if (!body.id) return fail(422, 'missing_id', 'Which automation?')
   if (body.graph !== undefined) {
     const valid = validateGraph(body.graph)

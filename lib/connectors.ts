@@ -47,8 +47,8 @@ export const CONNECTORS: ProviderSpec[] = [
       provider: 'meta',
       env: ['META_APP_ID', 'META_APP_SECRET'],
       scopes: ['leads_retrieval', 'pages_show_list', 'pages_read_engagement'],
-      authorizeUrl: 'https://www.facebook.com/v20.0/dialog/oauth',
-      tokenUrl: 'https://graph.facebook.com/v20.0/oauth/access_token',
+      authorizeUrl: 'https://www.facebook.com/v27.0/dialog/oauth',
+      tokenUrl: 'https://graph.facebook.com/v27.0/oauth/access_token',
     },
   },
   {

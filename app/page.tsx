@@ -46,15 +46,7 @@ export default function Home() {
           {rows.map(([name, blurb]) => <div key={name}><p className="text-[16px] font-medium">{name}</p><p className="mt-1 text-[14px] leading-relaxed text-ink2">{blurb}</p></div>)}
         </div>
       </section>
-      <section className="mt-20 border-t border-line pt-10">
-        <h2 className="text-[15px] uppercase tracking-wide text-ink3">What it does not do</h2>
-        <ul className="mt-5 space-y-2 text-[14px] leading-relaxed text-ink2">
-          <li>It does not send cold messages, run ads, or message your customers for you.</li>
-          <li>It does not invent a price or a promise. It stores what came in and shows you where it came from.</li>
-          <li>It does not share your data with other workspaces. Every query is scoped to your workspace id.</li>
-        </ul>
-      </section>
-      <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3"><p>LEads · PostgreSQL-backed lead workspace · <Link href="/signup" className="underline">create a workspace</Link></p></footer>
+      <footer className="mt-20 border-t border-line pt-6 text-[13px] text-ink3"><p>LEads · Lead workspace · <Link href="/signup" className="underline">create a workspace</Link></p></footer>
     </main>
   )
 }

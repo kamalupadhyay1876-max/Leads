@@ -1,0 +1,54 @@
+# Extracts a zip uploaded through the GitHub web UI and commits the contents.
+#
+# Why this exists: the mobile browser can upload one file easily, but not 143 files across 73
+# folders. The workflow runs with the repository's own token, so it needs no local git at all.
+name: Extract uploaded source
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip into the repository
+        run: |
+          set -e
+          archive=$(ls -1 *.zip | head -1)
+          echo "extracting $archive"
+          rm -rf /tmp/extract
+          mkdir -p /tmp/extract
+          unzip -q -o "$archive" -d /tmp/extract
+
+          # a zip made on a computer usually wraps everything in one folder; drop it
+          entries=$(ls -A /tmp/extract | wc -l)
+          if [ "$entries" = "1" ] && [ -d "/tmp/extract/$(ls -A /tmp/extract)" ]; then
+            inner="/tmp/extract/$(ls -A /tmp/extract)"
+            echo "flattening $inner"
+            cp -r "$inner"/. .
+          else
+            cp -r /tmp/extract/. .
+          fi
+
+          rm -f "$archive"
+          echo "files now: $(git status --porcelain | wc -l) changes"
+
+      - name: Commit and push
+        run: |
+          git config user.name "leads-extract-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Extract uploaded source ($(date -u +%Y-%m-%d))"
+            git push
+          fi

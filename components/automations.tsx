@@ -6,14 +6,6 @@ type Trigger = { kind: string; to?: string; days?: number }
 type Condition = { field: string; op: string; value: string }
 type Action = { kind: string; template?: string; subject?: string; body?: string; url?: string; email?: string; stage?: string; script?: string; message?: string }
 type Workflow = { id: string; name: string; graph: { trigger: Trigger; conditions: Condition[]; actions: Action[] }; enabled: boolean; runs: string; last_run: string | null }
-type Preview = {
-  workflowId: string
-  leadId: string
-  matched: boolean
-  trigger: string
-  conditionResults: { condition: Condition; matched: boolean }[]
-  actions: { step: number; kind: string; description: string; configured: boolean }[]
-}
 
 const TRIGGERS = [
   { kind: 'lead.created', label: 'A lead arrives' },
@@ -48,7 +40,7 @@ const describe = (workflow: Workflow) => {
  */
 export function Automations({ role }: { role: string }) {
   const [items, setItems] = useState<Workflow[]>([])
-  const [previews, setPreviews] = useState<Preview[]>([])
+  const [runs, setRuns] = useState<{ id: string; status: string; log: unknown[]; error: string | null }[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState<{ name: string; trigger: Trigger; conditions: Condition[]; actions: Action[] }>({
@@ -77,29 +69,18 @@ export function Automations({ role }: { role: string }) {
   }
 
   const toggle = async (workflow: Workflow) => {
-    const response = await fetch('/api/workflows', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: workflow.id, enabled: !workflow.enabled }),
-    })
-    if (!response.ok) {
-      const body = await response.json().catch(() => null)
-      setNote(body?.error?.message ?? 'Could not update that automation.')
-      return
-    }
+    await fetch('/api/workflows', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: workflow.id, enabled: !workflow.enabled }) })
     void load()
   }
 
-  const preview = async (workflow: Workflow) => {
+  const dryRun = async (workflow: Workflow) => {
     setBusy(true); setNote('')
     const response = await fetch('/api/workflows/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workflowId: workflow.id }) })
     const body = await response.json().catch(() => null)
     setBusy(false)
-    if (!response.ok || !body?.preview) { setNote(body?.error?.message ?? 'Could not preview that workflow.'); return }
-    setPreviews((current) => [{ ...body.preview, workflowId: workflow.id, leadId: body.leadId }, ...current].slice(0, 5))
-    setNote(body.preview.matched
-      ? 'Preview matched. No action was executed.'
-      : 'The conditions do not match the latest lead. No action was executed.')
+    if (!response.ok) { setNote(body?.error?.message ?? 'Could not run it.'); return }
+    setRuns([body.run, ...runs])
+    setNote('Ran against your most recent lead. The log is below.')
   }
 
   const setAction = (index: number, patch: Partial<Action>) => {
@@ -113,10 +94,10 @@ export function Automations({ role }: { role: string }) {
       <p className="text-[12px] uppercase tracking-[0.08em] text-ink3">Automations</p>
       <h1 className="mt-2 text-[clamp(1.8rem,3.6vw,2.6rem)] leading-tight tracking-[-0.02em]">When this happens, do that</h1>
       <p className="mt-2 max-w-[46rem] text-[14px] leading-relaxed text-ink2">
-        A trigger, any conditions, then up to ten actions in order. Every live run is logged line by line. Preview checks the latest lead without sending anything.
+        A trigger, any conditions, then up to ten actions in order. Every run is logged line by line, so a workflow that quietly fails is visible.
       </p>
 
-      {note && <p role="status" aria-live="polite" className="mt-5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink2">{note}</p>}
+      {note && <p className="mt-5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink2">{note}</p>}
 
       <section className="mt-8 border-t border-line pt-6">
         <h2 className="text-[15px] font-medium text-ink">Your automations</h2>
@@ -130,7 +111,7 @@ export function Automations({ role }: { role: string }) {
               </div>
               <p className="text-[12px] tabular text-ink3 sm:col-span-2">{workflow.runs} runs</p>
               <div className="flex gap-3 text-[12px] sm:col-span-4 sm:justify-self-end">
-                <button type="button" disabled={busy || role === 'member'} onClick={() => void preview(workflow)} className="text-ink underline decoration-line underline-offset-4">Preview</button>
+                <button type="button" disabled={busy || role === 'member'} onClick={() => void dryRun(workflow)} className="text-ink underline decoration-line underline-offset-4">Test</button>
                 <button type="button" disabled={role === 'member'} onClick={() => void toggle(workflow)} className={workflow.enabled ? 'text-ink2' : 'text-[#1B4D3E]'}>
                   {workflow.enabled ? 'Pause' : 'Resume'}
                 </button>
@@ -243,23 +224,14 @@ export function Automations({ role }: { role: string }) {
         {role === 'member' && <p className="mt-2 text-[12px] text-ink3">Only an owner or admin can build automations.</p>}
       </section>
 
-      {previews.length > 0 && (
+      {runs.length > 0 && (
         <section className="mt-10 border-t border-line pt-6">
-          <h2 className="text-[15px] font-medium text-ink">Read-only previews</h2>
+          <h2 className="text-[15px] font-medium text-ink">Test runs</h2>
           <div className="mt-3 space-y-3">
-            {previews.map((item, index) => (
-              <div key={`${item.workflowId}-${index}`} className="rounded-xl border border-line p-3">
-                <p className={`text-[12px] font-medium ${item.matched ? 'text-[#1B4D3E]' : 'text-ink2'}`}>{item.matched ? 'Conditions match' : 'Conditions do not match'}</p>
-                <p className="mt-1 text-[11px] text-ink3">Lead {item.leadId.slice(0, 8)} · {item.trigger}</p>
-                <ol className="mt-3 space-y-2">
-                  {item.actions.map((action) => (
-                    <li key={action.step} className="flex items-start justify-between gap-3 text-[12px]">
-                      <span className="text-ink2">{action.step}. {action.description}</span>
-                      <span className={action.configured ? 'shrink-0 text-[#1B4D3E]' : 'shrink-0 text-ink3'}>{action.configured ? 'Configured' : 'Needs setup'}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-3 text-[11px] text-ink3">No action was executed. Preview only.</p>
+            {runs.map((run, index) => (
+              <div key={run.id ?? index} className="rounded-xl border border-line p-3">
+                <p className={`text-[12px] ${run.status === 'ok' ? 'text-[#1B4D3E]' : 'text-danger'}`}>{run.status}</p>
+                <pre className="mt-2 overflow-x-auto text-[11px] leading-relaxed text-ink2">{JSON.stringify(run.log, null, 1)}</pre>
               </div>
             ))}
           </div>

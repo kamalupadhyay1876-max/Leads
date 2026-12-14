@@ -45,7 +45,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gitleaks"
           tar -xzf "$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
           "$RUNNER_TEMP/gitleaks/gitleaks" version
-          "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts="--all" --redact=100 --exit-code=1 .
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          set +e
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --log-opts="--all" --redact=100 --report-path "$report" --exit-code=1 .
+          scan_status=$?
+          set -e
+          if [ -s "$report" ]; then
+            jq -c '.[] | {rule: .RuleID, file: .File, commit: .Commit, line: .StartLine, description: .Description}' "$report"
+          fi
+          exit "$scan_status"
 
       - name: Install locked dependencies
         run: npm ci

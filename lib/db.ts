@@ -36,6 +36,11 @@ export function pool(): Pool {
       // 20–30 tenants share this. Ten connections, and every one of them is on a leash: a runaway
       // query is cancelled by the server, not left holding a slot until someone notices.
       max: 10,
+      // Keep one verified TLS session warm. The DB-side SELECT 1 is ~0.01 ms while HTTP
+      // health probes are much slower; retaining a session avoids repeated cold pooler setup.
+      min: 1,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
       statement_timeout: 15_000,

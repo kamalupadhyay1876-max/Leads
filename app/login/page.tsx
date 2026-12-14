@@ -3,7 +3,6 @@ import { AuthForm } from '@/components/auth-form'
 import { getSession } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { databaseErrorSummary } from '@/lib/db'
-import { canSend } from '@/lib/mailer'
 
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
@@ -19,7 +18,7 @@ export default async function LoginPage() {
   if (session) redirect('/app')
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[1080px] items-center px-6 py-16 lg:px-10">
-      <AuthForm mode="login" emailAvailable={canSend()} />
+      <AuthForm mode="login" />
     </main>
   )
 }

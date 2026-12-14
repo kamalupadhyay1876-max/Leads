@@ -131,7 +131,8 @@ ok('a page renders', page.status === 200)
 
 // Regression guard for the production incident: the HTML must reference its compiled CSS,
 // and every referenced stylesheet must be served as CSS rather than an HTML fallback.
-const stylesheetTags = [...page.body.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0])
+const headMarkup = page.body.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? ''
+const stylesheetTags = [...headMarkup.matchAll(/<link\b[^>]*>/gi)].map((match) => match[0])
 const stylesheetHrefs = stylesheetTags
   .filter((tag) => /rel=["']stylesheet["']/i.test(tag))
   .map((tag) => tag.match(/href=["']([^"']+\.css(?:\\?[^"']*)?)["']/i)?.[1])

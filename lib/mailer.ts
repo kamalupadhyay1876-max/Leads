@@ -3,8 +3,7 @@
  *
  * Two transports: Resend (RESEND_API_KEY) or any webhook you control (MAIL_WEBHOOK_URL) that
  * accepts { to, subject, text }. With neither set, sending is refused loudly — the caller decides
- * what to tell the user — and the operator still gets the link in the response so a reset is never
- * a dead end on day one.
+ * what to tell the user. Password-reset links are never returned by public endpoints.
  *
  * SMTP is deliberately not supported here: it would need a dependency I cannot test in this build.
  */
@@ -31,11 +30,7 @@ export async function sendMail(mail: Mail): Promise<{ ok: boolean; via: string; 
 
   if (process.env.MAIL_WEBHOOK_URL) {
     try {
-      const response = await fetch(process.env.MAIL_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: mail.to, subject: mail.subject, text: mail.text }),
-      })
+      const response = await postJsonHttps(process.env.MAIL_WEBHOOK_URL, { from, to: mail.to, subject: mail.subject, text: mail.text })
       if (!response.ok) return { ok: false, via: 'webhook', error: `relay answered ${response.status}` }
       return { ok: true, via: 'webhook' }
     } catch (error) {

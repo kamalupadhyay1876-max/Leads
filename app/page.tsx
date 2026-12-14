@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { canSend } from '@/lib/mailer'
 
@@ -11,6 +12,16 @@ const rows = [
 ]
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const base = new URL(process.env.APP_URL ?? 'http://localhost:3000')
+  return {
+    title: { absolute: 'LEads — every lead in one place' },
+    description: 'Connect your forms, sheets, ads and WhatsApp. Every lead lands in one inbox with the source attached.',
+    robots: { index: true, follow: true },
+    alternates: { canonical: new URL('/', base).toString() },
+  }
+}
 
 export default function Home() {
   const signupAvailable = canSend()

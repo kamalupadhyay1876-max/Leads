@@ -10,6 +10,7 @@ const rows = [
 ]
 
 export default function Home() {
+  console.info('[route-diagnostic] root-home-page-render')
   return (
     <main className="mx-auto w-full max-w-[1080px] px-6 py-16 lg:px-10">
       <header className="flex items-baseline justify-between">

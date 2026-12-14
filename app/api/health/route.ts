@@ -60,6 +60,7 @@ export async function GET(req: Request) {
               matchedPath: headers['x-nextjs-matched-path'] ?? null,
               contentType: headers['content-type'] ?? null,
               server: headers.server ?? null,
+              routePath: typeof headers['x-leads-original-path'] === 'string' ? headers['x-leads-original-path'] : null,
             }
             response.resume()
             resolve(details)

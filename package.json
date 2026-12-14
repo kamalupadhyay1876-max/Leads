@@ -10,14 +10,15 @@
     "build": "next build",
     "start": "next start -p ${PORT:-3000}",
     "audit": "node scripts/audit.mjs",
-    "test": "node_modules/.bin/esbuild lib/outbound.ts --format=esm --platform=node --outfile=tests/.outbound.mjs --log-level=error && node tests/outbound.mjs && node_modules/.bin/esbuild lib/http.ts --format=esm --platform=node --outfile=tests/.http.mjs --log-level=error && node tests/http-body.mjs && node_modules/.bin/esbuild lib/db-config.ts --format=esm --platform=node --outfile=tests/.db-config.mjs --log-level=error && node tests/db-config.mjs && node tests/isolation.mjs && node tests/security.mjs && node tests/entitlements.mjs && node_modules/.bin/esbuild lib/totp.ts --format=esm --platform=node --outfile=tests/.totp.mjs --log-level=error && node tests/totp.mjs && npm run test:orchestrator",
+    "test": "node_modules/.bin/esbuild lib/outbound.ts --format=esm --platform=node --outfile=tests/.outbound.mjs --log-level=error && node tests/outbound.mjs && node_modules/.bin/esbuild lib/http.ts --format=esm --platform=node --outfile=tests/.http.mjs --log-level=error && node tests/http-body.mjs && node_modules/.bin/esbuild lib/db-config.ts --format=esm --platform=node --outfile=tests/.db-config.mjs --log-level=error && node tests/db-config.mjs && node tests/isolation.mjs && node tests/security.mjs && node tests/entitlements.mjs && node_modules/.bin/esbuild lib/totp.ts --format=esm --platform=node --outfile=tests/.totp.mjs --log-level=error && node tests/totp.mjs && npm run test:orchestrator && npm run test:oauth",
     "test:smoke": "node tests/smoke.mjs",
     "test:totp": "node_modules/.bin/esbuild lib/totp.ts --format=esm --platform=node --outfile=tests/.totp.mjs --log-level=error && node tests/totp.mjs",
     "test:orchestrator": "node_modules/.bin/esbuild lib/workflow-logic.ts --format=esm --platform=node --outfile=tests/.workflow-logic.mjs --log-level=error && node_modules/.bin/esbuild lib/blueprints.ts --format=esm --platform=node --outfile=tests/.blueprints.mjs --log-level=error && node_modules/.bin/esbuild lib/starter-packs.ts --format=esm --platform=node --outfile=tests/.packs.mjs --log-level=error && node_modules/.bin/esbuild lib/bot-templates.ts --format=esm --platform=node --outfile=tests/.templates.mjs --log-level=error && node tests/orchestrator.mjs",
     "test:security": "node tests/security.mjs",
     "backup": "node scripts/backup.mjs",
     "test:entitlements": "node tests/entitlements.mjs",
-    "test:browser": "node tests/browser-audit.mjs"
+    "test:browser": "node tests/browser-audit.mjs",
+    "test:oauth": "node_modules/.bin/esbuild lib/oauth.ts --format=esm --platform=node --outfile=tests/.oauth.mjs --log-level=error && node tests/oauth.mjs && node -e \"require('node:fs').rmSync('tests/.oauth.mjs',{force:true})\""
   },
   "dependencies": {
     "next": "15.5.29",

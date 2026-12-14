@@ -8,7 +8,9 @@
  * This needs an app access token, which is `{app-id}|{app-secret}` — the same pair the workspace
  * already pasted in. No extra credential.
  */
-const GRAPH = 'https://graph.facebook.com/v21.0'
+import { validatePublicHttpsUrl } from './outbound'
+
+const GRAPH = 'https://graph.facebook.com/v27.0'
 
 export type SubscribeResult = { ok: boolean; error?: string; object?: string }
 
@@ -21,6 +23,21 @@ export async function subscribeWebhook(input: {
   callbackUrl: string
   verifyToken: string
 }): Promise<SubscribeResult> {
+  if (!/^\d{5,30}$/.test(input.appId) || !input.appSecret || input.appSecret.length > 512) {
+    return { ok: false, error: 'Meta app credentials are invalid.' }
+  }
+  if (input.channel !== 'instagram' && input.channel !== 'whatsapp') {
+    return { ok: false, error: 'Unsupported Meta webhook channel.' }
+  }
+  try {
+    validatePublicHttpsUrl(input.callbackUrl)
+  } catch {
+    return { ok: false, error: 'Webhook callback must be a public HTTPS URL.' }
+  }
+  if (input.verifyToken.length < 1 || input.verifyToken.length > 512) {
+    return { ok: false, error: 'Webhook verify token is invalid.' }
+  }
+
   const object = objectFor(input.channel)
   const body = new URLSearchParams({
     object,
@@ -34,16 +51,20 @@ export async function subscribeWebhook(input: {
   try {
     const response = await fetch(`${GRAPH}/${input.appId}/subscriptions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body,
+      signal: AbortSignal.timeout(10_000),
+      redirect: 'error',
     })
-    const payload = (await response.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } }
+    const raw = await response.text()
+    if (Buffer.byteLength(raw, 'utf8') > 16 * 1024) return { ok: false, error: 'Meta returned an oversized response.', object }
+    const payload = (JSON.parse(raw) as { success?: boolean; error?: { message?: string } })
     if (!response.ok || payload.success === false) {
       return { ok: false, error: payload.error?.message?.slice(0, 180) ?? `Meta answered ${response.status}`, object }
     }
     return { ok: true, object }
-  } catch (problem) {
-    return { ok: false, error: String(problem).slice(0, 180), object }
+  } catch {
+    return { ok: false, error: 'Meta webhook subscription request failed or timed out.', object }
   }
 }
 

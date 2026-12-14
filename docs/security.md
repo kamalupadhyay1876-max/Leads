@@ -18,9 +18,21 @@ This document describes the current controls and their boundaries. Passing autom
 
 The application uses its own hashed-cookie session system, not Supabase Auth JWTs. Workspace context must be taken from the authenticated server-side session, never trusted from request bodies, query strings or arbitrary headers.
 
+The 2026-12-14 production audit found that the existing Railway database login was the Supabase `postgres` role: not a PostgreSQL superuser, but it had `BYPASSRLS`, `CREATEROLE` and `CREATEDB`. A restricted role pair has now been provisioned in Supabase: `leads_runtime` (NOLOGIN, BYPASSRLS, DML on public tables/sequences, no schema CREATE) and `leads_runtime_login` (LOGIN, NOINHERIT, default role `leads_runtime`, no role/database creation). Its table grants, membership, default role and lack of TRUNCATE/schema CREATE were verified. **The login role has no password yet and Railway has not been switched**; production still uses the legacy `DATABASE_URL` until the owner sets a password and configures `DATABASE_URL_LEAST_PRIVILEGE`.
+
+When configured, `lib/db.ts` prefers `DATABASE_URL_LEAST_PRIVILEGE` and verifies both session and active role cannot be superuser/create roles/create databases, while the active role must retain BYPASSRLS for the custom-auth/no-policy model. If the check fails, application queries are blocked. Keep `SCHEMA_MANAGED_EXTERNALLY=true` because the runtime role must not perform DDL.
+
 RLS is enabled on the 21 application tables with no policies. Public `anon` and `authenticated` PostgREST roles have no application-table privileges. The Railway application connects with a privileged database role that bypasses RLS. Therefore RLS is not the control enforcing tenant isolation for application requests: server-side workspace-scoped queries and regression tests are.
 
 Do not add generic `auth.uid()` policies or change the runtime database role without designing a transaction-scoped, server-verified workspace context and testing every query path. A least-privilege runtime role with custom-auth-compatible RLS is a separate hardening project.
+
+## OAuth and provider credentials
+
+- Google authorization-code exchange uses a form-urlencoded POST body; client secrets and codes are not placed in the token endpoint URL.
+- Meta's documented Graph OAuth code exchange uses its versioned GET endpoint and query parameters. Treat provider-side URL logging as a residual constraint; never log or persist the full outbound URL in LEads.
+- Meta app-credential validation sends the app access token in an Authorization bearer header, not in the URL. Meta webhook subscription requests have a strict timeout and no redirects.
+- OAuth callback attempts are rate-limited, provider errors clear state cookies, token responses are bounded and validated, and connector plus encrypted-token rows are committed in one database transaction.
+- Meta Graph API requests use v27.0 (current at this review); re-check the official changelog before future version upgrades.
 
 ## Connector credentials and cryptography
 

@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth'
 import { hashToken } from '@/lib/crypto'
 import { one } from '@/lib/db'
 import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
+import { limit } from '@/lib/ratelimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,11 +13,15 @@ export async function POST(req: Request) {
   if (blocked) return blocked
   const session = await getSession()
   if (!session) return fail(401, 'unauthorised', 'Sign in first, then open the link again.')
+  const gate = await limit(`invite-accept:${session.userId}`, 10, 10 * 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many invite attempts. Try again later.')
 
   const parsedBody = await readJsonObject(req)
   if (!parsedBody.ok) return parsedBody.response
-  const body = parsedBody.data as { token?: string }
-  if (!body.token) return fail(422, 'missing_token', 'That link is incomplete.')
+  const body = parsedBody.data as { token?: unknown }
+  if (typeof body.token !== 'string' || body.token.length < 20 || body.token.length > 200) {
+    return fail(422, 'missing_token', 'That invite link is incomplete or invalid.')
+  }
 
   const invite = await one<{ id: string; workspace_id: string; email: string; role: string }>(
     `select id, workspace_id, email, role from invites

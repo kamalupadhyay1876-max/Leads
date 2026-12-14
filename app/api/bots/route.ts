@@ -8,6 +8,7 @@ import { resolveCredential } from '@/lib/settings'
 import { subscribeHelp, subscribeWebhook } from '@/lib/meta-provision'
 import { isVerified, verifyFirstMessage } from '@/lib/verified'
 import { getEntitlement, upgradeHint } from '@/lib/entitlements'
+import { limit } from '@/lib/ratelimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,6 +33,8 @@ export async function POST(req: Request) {
   const session = await getSession().catch(() => null)
   if (!session) return fail(401, 'unauthorised', 'Sign in.')
   if (session.role === 'member') return fail(403, 'forbidden', 'Only an owner or admin can set up a bot.')
+  const gate = await limit(`bot-provision:${session.workspaceId}`, 5, 15 * 60 * 1000)
+  if (!gate.ok) return fail(429, 'rate_limited', 'Too many bot provisioning attempts. Try again later.')
   if (!(await isVerified(session.userId))) return fail(403, 'verify_first', verifyFirstMessage)
   if (!hasDb()) return notConfigured()
   // paid gate, enforced here and not in the UI: hiding a button is a suggestion
@@ -70,8 +73,11 @@ export async function POST(req: Request) {
     const appId = await resolveCredential(session.workspaceId, 'META_APP_ID').catch(() => null)
     const appSecret = await resolveCredential(session.workspaceId, 'META_APP_SECRET').catch(() => null)
     const probe = appId && appSecret
-      ? await fetch(`https://graph.facebook.com/v21.0/${appId}?fields=id,name&access_token=${appId}|${appSecret}`)
-          .then((r) => r.ok).catch(() => false)
+      ? await fetch(`https://graph.facebook.com/v27.0/${encodeURIComponent(appId)}?fields=id,name`, {
+          headers: { Accept: 'application/json', Authorization: `Bearer ${appId}|${appSecret}` },
+          signal: AbortSignal.timeout(8_000),
+          redirect: 'error',
+        }).then((r) => r.ok).catch(() => false)
       : false
     status = probe ? 'credentials_valid' : 'credentials_unverified'
     lastError = probe ? null : 'Could not verify these with Meta yet — check the app id and secret.'

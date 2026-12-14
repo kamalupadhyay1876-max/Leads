@@ -9,12 +9,15 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P0 | Bounded request-body parsing across API routes | Done — PR #35 merged and deployed | CI tests/build/smoke audit passed on merge commit |
 | P0 | Redis atomic limiter and fail-closed behavior when configured | Done in code — PR #35 deployed | Unit/security tests pass; Redis provider still not configured |
 | P0 | Encrypt TOTP secrets and harden CSV import/export | Done in code — PR #35 deployed | Regression tests pass; authenticated MFA/import flows still require live test |
+| P0 | Correct OAuth exchange transport, atomic persistence and rate limits on sensitive actions | In PR #37 | OAuth mock tests pass; live Google/Meta sandbox callback still needs owner credentials |
+| P1 | Move Meta app-secret probe out of query strings and upgrade Graph API to v27.0 | In PR #37 | Static regression checks pass; real Meta sandbox verification still required |
 | P1 | Correct production/security documentation | In PR #36 | CI and deployment must pass |
 | P1 | Remove public route-probe artifact | In PR #36 | `GET /route-probe.txt` must return 404 after deployment |
 | P1 | Add first-party favicon | In PR #36 | `GET /favicon.svg` returns 200; no favicon 404s |
 | P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
 | P1 | Database backup + isolated restore drill | Blocked on backup destination and owner approval | Encrypted off-site backup exists; restore to a separate DB passes; recovery steps recorded |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
+| P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
 | P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
@@ -35,7 +38,8 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 1. Merge and deploy PR #36 only after both CI workflows pass.
 2. Verify the deployed release: health endpoint, root/login/signup, favicon and removal of the probe file. Confirm no new 5xx in Railway logs.
-3. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
+3. Set the password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
+4. Keep public signup gated until the owner configures and verifies a sending domain and tests actual email delivery.
 4. Make the repository private before placing any customer-related deployment artefacts or test evidence in GitHub.
 5. Configure an encrypted off-site backup target, schedule exports, and restore into a separate Supabase project/database before relying on it.
 6. Add Upstash Redis before enabling multiple app replicas. Test Redis outage and ensure protected requests fail closed.

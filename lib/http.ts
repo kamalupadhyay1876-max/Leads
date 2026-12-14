@@ -192,22 +192,6 @@ export async function readTextBody(req: Request, maxBytes = MAX_JSON_BODY_BYTES)
 }
 
 
-/* ── rate limits: per process, deliberately simple ─────────────────────── */
-
-const buckets = new Map<string, { count: number; reset: number }>()
-
-export function rateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now()
-  const bucket = buckets.get(key)
-  if (!bucket || bucket.reset < now) {
-    buckets.set(key, { count: 1, reset: now + windowMs })
-    return { ok: true, remaining: limit - 1 }
-  }
-  if (bucket.count >= limit) return { ok: false, remaining: 0, retryAfter: Math.ceil((bucket.reset - now) / 1000) }
-  bucket.count += 1
-  return { ok: true, remaining: limit - bucket.count }
-}
-
 export const clientIp = (req: Request) => {
   // Railway's public HTTP edge overwrites X-Real-IP with the visitor IP. It does not promise a
   // fixed X-Forwarded-For hop count. Keep the trust boundary explicit: no XFF fallback.

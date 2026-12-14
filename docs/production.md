@@ -6,7 +6,7 @@ This document reflects the current implementation. Re-run the checks after every
 
 | Area | Current behavior |
 | --- | --- |
-| Runtime configuration | `DATABASE_URL` and `ENCRYPTION_KEY` are required; `APP_URL` is used for canonical links and OAuth redirects. |
+| Runtime configuration | `DATABASE_URL` and `ENCRYPTION_KEY` are required; `APP_URL` is used for canonical links and OAuth redirects. `DATABASE_URL_LEAST_PRIVILEGE` is preferred when configured. |
 | Passwords | scrypt password hashing with per-user salts. |
 | Sessions | Opaque random tokens; only hashes are stored. Cookies are HttpOnly, Secure in production and SameSite=Lax. |
 | Email verification | Signup requires a configured mail transport. Accounts are removed if verification mail cannot be delivered. Login refuses unverified accounts. |
@@ -19,7 +19,7 @@ This document reflects the current implementation. Re-run the checks after every
 | CSRF and headers | Origin guard for mutating browser requests; security headers and per-request nonce CSP. |
 | Outbound requests | HTTPS-only pinned outbound client, public-address validation, no redirects, request size and timeout bounds. |
 | Errors | Stable JSON error boundary; internal errors are logged without exposing SQL or secrets to clients. |
-| Database | PostgreSQL. Supabase public API roles have no application-table privileges; the server uses a privileged database role, so API tenant isolation remains a critical server-side boundary. |
+| Database | PostgreSQL 17.12. Supabase `anon`/`authenticated` have zero application-table grants. Current production still uses the legacy `postgres` login (BYPASSRLS + CREATEROLE + CREATEDB); a restricted `leads_runtime` role pair is provisioned but not active until its login password and Railway `DATABASE_URL_LEAST_PRIVILEGE` are configured. |
 
 ## Required before public customer onboarding
 
@@ -28,11 +28,18 @@ This document reflects the current implementation. Re-run the checks after every
    - a trusted HTTPS mail relay: `MAIL_WEBHOOK_URL`.
 2. Set `APP_URL` to the exact HTTPS production origin.
 3. Test signup, mailbox verification, login, password reset, session revocation and MFA using a disposable test account.
-4. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
-5. Configure automated database backups with retention and alerts. Perform a restore into a separate database and record the recovery time. A backup that has never been restored is unverified.
-6. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
-7. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
-8. Confirm the repository is private if the source is intended to remain confidential.
+4. Set a unique password for the provisioned `leads_runtime_login` role in Supabase SQL Editor (never paste it into chat or a GitHub issue):
+   ```sql
+   ALTER ROLE leads_runtime_login WITH PASSWORD '<unique password from your password manager>';
+   ```
+   Then add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using this format (replace only the password):
+   `postgresql://leads_runtime_login.qczicmuuwctjslhukrbi:<PASSWORD>@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require`
+   Confirm the health endpoint works; the application verifies the active role. Keep the old `DATABASE_URL` only as a rollback path until verification is complete.
+5. Configure `REDIS_URL` (and `REDIS_TOKEN` if the provider requires bearer auth) before adding more than one app replica. The Redis endpoint must support the Redis `EVAL` command.
+6. Configure automated database backups with retention and alerts. Perform a restore into a separate database and record the recovery time. A backup that has never been restored is unverified.
+7. Verify provider OAuth/webhook credentials and callback URLs using authorized test accounts.
+8. Run cross-workspace negative tests for every read, write, import, export, webhook and admin operation.
+9. Confirm the repository is private if the source is intended to remain confidential.
 
 ## Single-replica vs scaled deployment
 
@@ -53,7 +60,7 @@ Then exercise signup and verification with a disposable mailbox, sign in, create
 
 - LEads does not itself perform database backups; configure and verify them at the database host.
 - Email and Redis are external services and require operator-provided credentials.
-- Current Supabase application access uses a privileged database role that bypasses RLS. Tenant isolation is therefore enforced by application queries and tests; do not claim database-enforced tenant isolation.
+- Until the restricted login is activated, Railway still connects as the elevated `postgres` role. Tenant isolation is therefore enforced by application queries and tests; do not claim database-enforced tenant isolation.
 - A full penetration test, independent security certification and production disaster-recovery exercise have not been completed merely by passing CI.
 
 ## Supabase-backed Railway deployment

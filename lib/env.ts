@@ -6,12 +6,6 @@ type Check = { key: string; required: boolean; note: string; validate?: (value: 
 
 const checks: Check[] = [
   {
-    key: 'DATABASE_URL',
-    required: true,
-    note: 'Postgres connection string',
-    validate: (value) => (/^postgres(ql)?:\/\//.test(value) ? null : 'must start with postgres:// or postgresql://'),
-  },
-  {
     key: 'ENCRYPTION_KEY',
     required: true,
     note: '32 random bytes, base64 — generate with: openssl rand -base64 32',
@@ -27,6 +21,10 @@ const checks: Check[] = [
 
 export function envProblems(): { key: string; problem: string }[] {
   const problems: { key: string; problem: string }[] = []
+  const dbKey = process.env.DATABASE_URL_LEAST_PRIVILEGE ? 'DATABASE_URL_LEAST_PRIVILEGE' : 'DATABASE_URL'
+  const dbValue = process.env[dbKey]
+  if (!dbValue) problems.push({ key: dbKey, problem: 'missing — Postgres connection string' })
+  else if (!/^postgres(ql)?:\/\//.test(dbValue)) problems.push({ key: dbKey, problem: 'must start with postgres:// or postgresql://' })
   for (const check of checks) {
     const value = process.env[check.key]
     if (!value) {

@@ -17,7 +17,7 @@ export const runtime = 'nodejs'
  * circular. The workspace id is in the path and the HMAC proves the sender.
  */
 
-const graph = (path: string) => `https://graph.facebook.com/v21.0/${path}`
+const graph = (path: string) => `https://graph.facebook.com/v27.0/${path}`
 
 async function secretFor(workspaceId: string, key: string) {
   return resolveCredential(workspaceId, key).catch(() => null)

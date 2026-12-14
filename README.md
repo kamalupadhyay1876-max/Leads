@@ -35,7 +35,7 @@ npm run audit http://127.0.0.1:3000
 
 | | |
 | --- | --- |
-| **Workspaces** | Each business gets one. Every row in every table carries `workspace_id`, and every query filters on the id taken from the session — never from the request body |
+| **Workspaces** | Each business gets one. Tenant-owned data access is scoped in server-side application queries using workspace identity from the authenticated session, never a workspace id trusted from the request body. Database-level RLS is not the current isolation boundary. |
 | **Sources** | Webhook (any form), CSV import, manual entry, Google Sheets, Meta lead ads, WhatsApp Cloud API |
 | **Inbox** | One table, stage pipeline (new → contacted → qualified → won/lost), value, search, source badge |
 | **Dedupe** | `(workspace_id, external_id)` is unique, so a retried webhook cannot create a second lead |

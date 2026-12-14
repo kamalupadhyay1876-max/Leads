@@ -107,10 +107,7 @@ deliberately not built. The short version:
 
 ## Deploy
 
-**Railway, one service, nothing external** — see `docs/deploy-railway.md`. The image bundles Postgres:
-push the repo, deploy, add a volume at `/data`, done. No `DATABASE_URL`, no `ENCRYPTION_KEY`, no
-Redis, no mail provider required; the entrypoint generates the key into the volume and applies the
-schema on boot.
+**Railway + Supabase (recommended production setup)** — see `docs/deploy-railway.md`. Railway runs the app; Supabase stores persistent PostgreSQL data. Use the Supabase Session Pooler URI, keep a stable `ENCRYPTION_KEY`, apply schema migrations before deployment, and set `SCHEMA_MANAGED_EXTERNALLY=true`. The bundled-Postgres Docker image remains available for a single-instance self-contained deployment.
 
 **Anywhere else with a Postgres** — set `DATABASE_URL`, `ENCRYPTION_KEY` (`openssl rand -base64 32`)
 and `APP_URL`. `render.yaml` and the same `Dockerfile` work; `db/schema.sql` is idempotent.

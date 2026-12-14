@@ -327,14 +327,25 @@ create index if not exists payments_status_idx on payments (status, created_at d
 
 -- ── plan vocabulary migration ────────────────────────────────────────────
 -- an earlier version allowed only 'free' and 'team'; lib/plans.ts has four plans. Without this,
--- approving a Starter payment failed with a constraint violation and the customer stayed locked out.
+-- Accept legacy plan labels during the transition. The app maps them at read time,
+-- so existing workspace rows are not rewritten by a schema deployment.
 alter table workspaces drop constraint if exists workspaces_plan_check;
-update workspaces set plan = 'trial'   where plan = 'free';
-update workspaces set plan = 'starter' where plan = 'team';
-alter table workspaces alter column plan set default 'trial';
-alter table workspaces add constraint workspaces_plan_check check (plan in ('trial','starter','growth','scale'));
+alter table workspaces add constraint workspaces_plan_check check (plan in ('free','team','trial','starter','growth','scale'));
 
 -- ── workspace preferences the owner actually controls ─────────────────────
 alter table workspaces add column if not exists timezone text not null default 'Asia/Kolkata';
 -- which events raise an in-app notification; jsonb so a new switch needs no migration
 alter table workspaces add column if not exists prefs jsonb not null default '{"notifyNewLead":true,"notifyStageChange":false,"notifyPayment":true,"maskPhones":true}'::jsonb;
+
+
+-- Keep every public application table closed to direct Data API roles by default.
+-- The LEads server uses a private PostgreSQL connection and enforces workspace ownership
+-- in its route handlers; no anon/authenticated policies are intended.
+do $$
+declare
+  item record;
+begin
+  for item in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', item.tablename);
+  end loop;
+end $$;

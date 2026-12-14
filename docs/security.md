@@ -81,3 +81,12 @@ For the Railway public HTTP edge, rate-limit keys use `X-Real-IP`, which Railway
 ## Runtime canonical URLs
 
 The robots and sitemap metadata routes are forced dynamic so `APP_URL` is read at runtime. This avoids baking a local development URL into static build output when production environment variables are not present at build time.
+
+
+## Database access boundary (current architecture)
+
+The app uses its own hashed-cookie session system, not Supabase Auth JWTs. The public `anon` and `authenticated` PostgREST roles have no table privileges on the application schema; the API therefore cannot be made safe by adding generic `auth.uid()` policies. RLS is enabled on the 21 application tables with no policies, which is deny-by-default for those API roles.
+
+The Railway application currently connects with a privileged database role that bypasses RLS, so tenant isolation is enforced by server-side workspace-scoped queries and regression tests rather than database policies. Do not add `auth.uid()` policies or switch the connection role without first introducing a transaction-scoped, server-verified workspace context and testing every query path. A least-privilege runtime role plus custom-auth-compatible RLS remains a separate hardening phase.
+
+The Supabase performance linter's 13 unindexed foreign keys were fixed with the additive migration `20261214084400_add_remaining_foreign_key_indexes.sql`. The remaining "unused index" notices are expected on an empty/new database; do not drop those indexes until production workload evidence shows they are unnecessary.

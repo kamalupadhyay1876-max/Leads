@@ -32,7 +32,7 @@ export const limiterMode = () => (redisUrl ? 'redis' : 'memory')
 async function redisLimit(bucket: string, seconds: number): Promise<RedisResult | null> {
   if (!redisUrl) return null
   try {
-    const response = await fetch(redisUrl.replace(/\\/+$/, ''), {
+    const response = await fetch(redisUrl.replace(/\/+$/, ''), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

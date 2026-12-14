@@ -37,6 +37,9 @@ check('first-party favicon is present and wired into metadata', fs.existsSync('p
 check('security docs disclose that the privileged runtime DB role bypasses RLS', read('docs/security.md').includes('bypasses RLS'))
 check('production docs require a restore drill, not just backups', read('docs/production.md').includes('Perform a restore into a separate database'))
 
+check('runtime database prefers the restricted URL when configured', read('lib/db.ts').includes('DATABASE_URL_LEAST_PRIVILEGE || process.env.DATABASE_URL'))
+check('restricted database URL blocks privileged runtime roles', read('lib/db.ts').includes('session_role.rolcreaterole') && read('lib/db.ts').includes('active_role.rolcreatedb') && read('lib/db.ts').includes('active_role.rolbypassrls'))
+check('restricted database URL requires externally managed schema', read('lib/db.ts').includes('DATABASE_URL_LEAST_PRIVILEGE requires SCHEMA_MANAGED_EXTERNALLY=true'))
 check('all rate limiting uses the shared fail-closed limiter', !read('lib/http.ts').includes('export function rateLimit(') && read('lib/ratelimit.ts').includes('if (!result) return { ok: false'))
 check('OAuth callbacks use the shared rate limiter', read('app/api/oauth/[provider]/route.ts').includes("limit(`oauth:${ip}`"))
 check('API key creation is rate limited', read('app/api/apikeys/route.ts').includes("limit(`apikey-create:${session.userId}`"))

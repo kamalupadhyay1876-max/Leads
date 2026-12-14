@@ -4,6 +4,7 @@ import { apiKeyPrefix, hashToken, newApiKey } from '@/lib/crypto'
 import { one, q } from '@/lib/db'
 import { clientIp, fail, guard, json, readJsonObject } from '@/lib/http'
 import { limit } from '@/lib/ratelimit'
+import { z } from 'zod'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,11 +29,13 @@ export async function POST(req: Request) {
 
   const parsedBody = await readJsonObject(req)
   if (!parsedBody.ok) return parsedBody.response
-  const body = parsedBody.data as { label?: string }
+  const parsed = z.object({ label: z.string().trim().min(1).max(40).optional() }).safeParse(parsedBody.data)
+  if (!parsed.success) return fail(422, 'validation_failed', 'Key label must be 1–40 characters.')
+  const body = parsed.data
   const key = newApiKey()
   const created = await one<{ id: string }>(
     `insert into api_keys (workspace_id, label, prefix, key_hash, created_by) values ($1,$2,$3,$4,$5) returning id`,
-    [session.workspaceId, (body.label ?? 'key').slice(0, 40), apiKeyPrefix(key), hashToken(key), session.userId],
+    [session.workspaceId, body.label ?? 'key', apiKeyPrefix(key), hashToken(key), session.userId],
   )
   await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'apikey.created', target: created?.id, ip: clientIp(req) })
   // the only time the full key is ever returned

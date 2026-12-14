@@ -20,11 +20,14 @@ export async function GET(req: Request) {
   if (includeRouteProbe) {
     const port = Number(process.env.PORT ?? 8080)
     const probes = [
-      { name: 'loopbackHost', host: `127.0.0.1:${port}`, proto: 'http' },
+      { name: 'loginLoopback', path: '/login', host: `127.0.0.1:${port}`, proto: 'http' },
+      { name: 'homeLoopback', path: '/', host: `127.0.0.1:${port}`, proto: 'http' },
+      { name: 'signupLoopback', path: '/signup', host: `127.0.0.1:${port}`, proto: 'http' },
+      { name: 'appLoopback', path: '/app', host: `127.0.0.1:${port}`, proto: 'http' },
     ]
     try {
       const canonical = new URL(process.env.APP_URL ?? '')
-      probes.push({ name: 'canonicalHost', host: canonical.host, proto: canonical.protocol.slice(0, -1) })
+      probes.push({ name: 'loginCanonical', path: '/login', host: canonical.host, proto: canonical.protocol.slice(0, -1) })
     } catch {
       // The loopback-only result remains useful if APP_URL is not configured.
     }
@@ -37,7 +40,7 @@ export async function GET(req: Request) {
           const request = httpRequest({
             hostname: '127.0.0.1',
             port,
-            path: '/login',
+            path: probe.path,
             method: 'GET',
             headers: {
               host: probe.host,

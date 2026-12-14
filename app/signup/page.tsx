@@ -8,10 +8,8 @@ export const metadata: Metadata = { title: 'Create a workspace' }
 export const dynamic = 'force-dynamic'
 
 export default async function SignupPage() {
-  const [emailAvailable, locked] = await Promise.all([
-    Promise.resolve(canSend()),
-    registrationLocked().catch(() => false),
-  ])
+  const emailAvailable = canSend()
+  const locked = emailAvailable ? await registrationLocked().catch(() => false) : false
 
   if (locked || !emailAvailable) {
     const message = locked

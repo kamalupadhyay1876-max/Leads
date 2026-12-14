@@ -7,6 +7,7 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | Priority | Work | Status | Acceptance evidence |
 | --- | --- | --- | --- |
 | P0 | Bounded request-body parsing across API routes | Done — PR #35 merged and deployed | CI tests/build/smoke audit passed on merge commit |
+| P0 | Replace EOL Node 20 production image | Done — PR #48 merged/deployed | All Docker stages use Node 24 Alpine; CI and package engine floor are also Node 24 |
 | P0 | Redis atomic limiter and fail-closed behavior when configured | Done in code — PR #35 deployed | Unit/security tests pass; Redis provider still not configured |
 | P0 | Encrypt TOTP secrets and harden CSV import/export | Done in code — PR #35 deployed | Regression tests pass; authenticated MFA/import flows still require live test |
 | P0 | Correct OAuth exchange transport, atomic persistence and rate limits on sensitive actions | Done — PR #37 merged and deployed | OAuth mock tests pass; live Google/Meta sandbox callback still needs owner credentials |
@@ -22,17 +23,25 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Gate password-reset form and email-dependent login links | Done — PR #43 merged/deployed | Login remains available; signup/reset links and forgot-password form are hidden until email is configured |
 | P1 | Add full-history secret scanning | Done — PR #46 merged/deployed | MIT Gitleaks CLI scans all refs/history; 686 commits scanned with one exact public RFC test-vector fingerprint exception |
 | P1 | Protect main branch | Not verified — GitHub admin endpoint unavailable to this integration | Require passing CI checks, block force pushes and branch deletion |
-| P1 | Replace elevated postgres runtime login with restricted runtime role | Role provisioned; password and Railway variable pending owner | Set password for `leads_runtime_login`, configure `DATABASE_URL_LEAST_PRIVILEGE`, and confirm the app's role self-check passes |
+| P1 | Replace elevated postgres runtime login with restricted runtime role | Role pair provisioned; password hash now exists; Railway variable still missing | Add `DATABASE_URL_LEAST_PRIVILEGE` in Railway using the password already stored by the owner; confirm app role self-check and health; keep old URL for rollback |
 | P1 | Adversarial tenant-isolation pass | Not yet complete | Two disposable workspaces; cross-tenant read/write/import/export/webhook attempts all denied |
 | P1 | Move tenant isolation to database-enforced RLS | Not yet complete | Add transaction-scoped workspace context and per-table policies; remove `BYPASSRLS` only after negative cross-tenant tests pass |
 | P2 | Shared Redis provider | Owner account/config required before scaling | Redis Lua limiter verified; outage test returns fail-closed; no memory downgrade |
 | P2 | Authenticated browser E2E | Not yet complete | Signup, verify, login, MFA, reset, CRUD, CSV, team, connectors and logout tested with disposable accounts |
 | P2 | Observability and alerting | Not yet complete | Error alerts, uptime alerts, DB saturation signals and rate-limit metrics tested |
 | P2 | Performance/load test | Not yet complete | p50/p95/p99 captured under representative load; no unbounded pool/queue growth |
-| P2 | Resolve homepage `noindex,nofollow` mismatch | Not yet complete | Verify response headers and custom-domain indexing; public homepage becomes indexable while auth pages remain noindex |
+| P2 | Resolve homepage crawler metadata discrepancy | Not yet complete / source appears correct | Next metadata declares index/follow and robots.txt allows `/`; verify raw HTTP `X-Robots-Tag`/meta response and custom-domain indexing before SEO launch |
 | P1 | Publish monitored support/privacy contact and complete DPA/subprocessor/retention review | Owner action required | Public users have a real contact channel and reviewed data-processing terms |
 | P1 | Implement full workspace deletion and backup-retention deletion process | Not yet complete | Owner can delete a workspace and confirm backup copies expire under documented retention |
 | P3 | Billing/entitlement and legal review | Not yet complete | Provider sandbox tests, entitlement tests, terms/privacy review and data deletion/export checks |
+
+## Latest infrastructure audit
+
+- Supabase project: `ACTIVE_HEALTHY`, PostgreSQL 17.12, Sydney (`ap-southeast-2`).
+- Supabase security/performance/health advisor checks: no warning/critical findings. Informational lint still reports 21 RLS-enabled tables with no policies; `anon` and `authenticated` have no application-table grants. Runtime role still uses `BYPASSRLS`, so app-layer tenant scoping remains the isolation boundary.
+- Informational performance lint reports 38 unused-index candidates; do not drop these without query-plan evidence.
+- Railway has no `DATABASE_URL_LEAST_PRIVILEGE`, `RESEND_API_KEY`, `MAIL_FROM` or `REDIS_URL` variable names at last inspection. Secret values were not read.
+- All 21 public application tables currently report zero rows; no production records were changed during the audit.
 
 ## Free-first provider research
 
@@ -45,9 +54,9 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 
 ## Safe execution order
 
-1. PR #35, #36, #37, #38, #41, #43 and #46 are merged and deployed. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
-2. PR #39, #41, #43 and #46 are merged/deployed: CI runs on Node 24, full-history Gitleaks scanning passes, obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready.
-3. Set a password for `leads_runtime_login` in Supabase SQL Editor, add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE`, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
+1. PR #35, #36, #37, #38, #41, #43, #46 and #48 are merged and deployed. App runs one replica in Railway Singapore; database remains in Supabase Sydney. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous `/api/leads` and `/api/apikeys` return 401.
+2. PR #39, #41, #43, #46 and #48 are merged/deployed: CI and all production Docker stages run Node 24, full-history Gitleaks scanning passes, obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready. Old overlapping PRs #11, #31 and #32 are closed as superseded.
+3. The `leads_runtime_login` password hash is now present in Supabase; do not rotate it again casually. Add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE` using the password in the owner's password manager, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
 4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.
 5. Make the GitHub repository private and enable main-branch protection with required CI checks.
 6. Create a private R2 bucket, add the required GitHub Actions secrets, set `BACKUP_ENABLED=true`, run one backup and verify the remote object.

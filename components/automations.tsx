@@ -76,6 +76,20 @@ export function Automations({ role }: { role: string }) {
     if (response.ok) { setDraft({ ...draft, name: '' }); void load() }
   }
 
+  const toggle = async (workflow: Workflow) => {
+    const response = await fetch('/api/workflows', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: workflow.id, enabled: !workflow.enabled }),
+    })
+    if (!response.ok) {
+      const body = await response.json().catch(() => null)
+      setNote(body?.error?.message ?? 'Could not update that automation.')
+      return
+    }
+    void load()
+  }
+
   const preview = async (workflow: Workflow) => {
     setBusy(true); setNote('')
     const response = await fetch('/api/workflows/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workflowId: workflow.id }) })

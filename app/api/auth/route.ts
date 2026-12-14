@@ -64,7 +64,7 @@ async function postAuth(req: Request) {
     const jar = await cookies()
     jar.set({ ...cookieOptions(session.expires), value: session.token })
 
-    await audit({ workspaceId: created.workspaceId, actor: body.email, action: 'auth.signup', ip })
+    await audit({ workspaceId: created.workspaceId, actor: body.email, action: 'auth.signup', ip, detail: { termsVersion: '2026-12-14', privacyVersion: '2026-12-14' } })
     return json({ ok: true, workspaceId: created.workspaceId, activated: true }, { status: 201 })
   }
 

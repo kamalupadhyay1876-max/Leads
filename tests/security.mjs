@@ -43,7 +43,7 @@ check('Redis rate limits use atomic EVAL and fail closed on Redis outages', read
 check('in-memory rate-limit maps prune expired keys and enforce a hard cap', read('lib/ratelimit.ts').includes('memory.size >= 50_000'))
 check('TOTP secrets are encrypted at rest with user-bound AES-GCM AAD', read('app/api/auth/mfa/route.ts').includes('seal(secret, `totp|${session.userId}`)') && read('app/api/auth/route.ts').includes('open(storedSecret, `totp|${user.id}`)'))
 check('Resend signup requires a verified sender and has a request timeout', read('lib/mailer.ts').includes('MAIL_FROM?.trim()') && read('lib/mailer.ts').includes('AbortSignal.timeout(10_000)'))
-check('CSV export neutralizes spreadsheet formula injection', read('app/api/leads/export/route.ts').includes('^[\\\\u0000-\\\\u0020]*[=+@-]'))
+check('CSV export neutralizes spreadsheet formula injection', read('app/api/leads/export/route.ts').includes('^[\\u0000-\\u0020]*[=+@-]'))
 check('CSV imports cannot attach another workspace connector', read('app/api/import/route.ts').includes('where id = $1 and workspace_id = $2'))
 check('workspace setup uses bounded schema-validated JSON and safe errors', read('app/api/setup/route.ts').includes('parseBody(req, setupSchema)') && read('app/api/setup/route.ts').includes('export const POST = safe(postSetup)'))
 check('unverified email cannot authenticate or use an existing session', read('lib/auth.ts').includes('!row.email_verified_at') && read('app/api/auth/route.ts').includes("if (!user.email_verified_at) return fail(403, 'email_not_verified'"))

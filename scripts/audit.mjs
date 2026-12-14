@@ -136,7 +136,7 @@ const stylesheetHrefs = stylesheetTags
   .filter((tag) => /rel=["']stylesheet["']/i.test(tag))
   .map((tag) => tag.match(/href=["']([^"']+\.css(?:\\?[^"']*)?)["']/i)?.[1])
   .filter(Boolean)
-ok('homepage HTML references a compiled stylesheet', stylesheetHrefs.length > 0, `found ${stylesheetHrefs.length}`)
+ok('homepage HTML references a compiled stylesheet in the document head', stylesheetHrefs.length > 0, `found ${stylesheetHrefs.length} in head`)
 for (const href of stylesheetHrefs) {
   const css = await call(new URL(href, BASE).pathname + new URL(href, BASE).search)
   ok(`stylesheet ${new URL(href, BASE).pathname} is served as CSS`,

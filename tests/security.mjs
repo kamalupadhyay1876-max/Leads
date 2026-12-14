@@ -60,6 +60,12 @@ check('Meta Graph API calls use current v27.0 endpoints', ['lib/connectors.ts', 
 check('legacy favicon.ico requests redirect to the first-party SVG', fs.existsSync('app/favicon.ico/route.ts') && read('app/favicon.ico/route.ts').includes('Response.redirect'))
 check('expired Meta Graph API versions are absent from runtime connectors', !['lib/connectors.ts', 'lib/meta-provision.ts', 'app/api/bots/route.ts', 'app/api/bots/webhook/[workspaceId]/route.ts'].some((file) => read(file).includes('v20.0') || read(file).includes('v21.0')))
 
+check('local database backups prefer the restricted runtime URL', read('scripts/backup.mjs').includes('DATABASE_URL_LEAST_PRIVILEGE || process.env.DATABASE_URL'))
+check('local backup files and directory are private', read('scripts/backup.mjs').includes('process.umask(0o077)') && read('scripts/backup.mjs').includes('fs.chmod(file, 0o600)') && read('scripts/backup.mjs').includes('fs.chmod(dir, 0o700)'))
+check('local backups require verified TLS by default', read('scripts/backup.mjs').includes("PGSSLMODE: sslRejectUnauthorized ? 'verify-full' : 'require'"))
+check('scheduled backup workflow uses PostgreSQL 17 and private R2', read('.github/workflows/backup.yml').includes('postgres:17-alpine') && read('.github/workflows/backup.yml').includes('r2.cloudflarestorage.com'))
+check('scheduled backup verifies the remote copy and does not publish artifacts', read('.github/workflows/backup.yml').includes('cmp "$source_file" "$remote_file"') && !read('.github/workflows/backup.yml').includes('upload-artifact'))
+check('backup workflow requires a database CA certificate', read('.github/workflows/backup.yml').includes('DATABASE_CA_CERT_BASE64'))
 console.log('\n3 · database')
 check('no string-built SQL with interpolated user input', !files.some((file) => /query\(\s*`[^`]*\$\{(?!filters|sets|order|values)/.test(read(file))))
 check('public health endpoint does not disclose database role metadata', !read('app/api/health/route.ts').includes('rolsuper'))

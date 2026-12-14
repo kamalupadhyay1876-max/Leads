@@ -15,12 +15,12 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 | P1 | Correct production/security documentation | Done — PR #36 merged and deployed | Live documentation and deployment verified |
 | P1 | Remove public route-probe artifact | Done — PR #36 merged and deployed | Live `GET /route-probe.txt` returns 404 |
 | P1 | Add first-party favicon | Done — PR #36 merged and deployed | Live `/favicon.svg` returns 200; `/favicon.ico` redirects with 308 |
-| P1 | Configure transactional email | Blocked on owner credentials/domain verification | Real signup verification and password reset email received and consumed |
+| P1 | Email delivery | Intentionally disabled for the free pilot | Do not show email verification or password-reset email as available; configure a provider only if the owner later approves the cost and setup |
 | P1 | Automated private R2 backup | Done — PR #38 merged and deployed; owner setup pending | Daily workflow is registered but stays disabled until secrets and `BACKUP_ENABLED=true` are configured |
 | P1 | Database isolated restore drill | Not yet complete | Restore a real backup into a separate database; record recovery time and steps |
 | P1 | Make source repository private | Owner action required | GitHub repository visibility shows Private |
-| P1 | Gate public signup until email transport is verified | Done — PR #41 merged/deployed | Homepage CTA and signup form remain paused until `canSend()` is true |
-| P1 | Gate password-reset form and email-dependent login links | Done — PR #43 merged/deployed | Login remains available; signup/reset links and forgot-password form are hidden until email is configured |
+| P1 | Email-dependent signup gating | Not applicable to current free pilot | Signup activates accounts directly; no email provider is required |
+| P1 | Password-reset email UI | Disabled | No forgot-password link is shown while email delivery is disabled; reset email cannot be delivered |
 | P1 | Add full-history secret scanning | Done — PR #46 merged/deployed | MIT Gitleaks CLI scans all refs/history; 740 commits scanned with one exact public RFC test-vector fingerprint exception |
 | P1 | Harden scheduled workflow sweep endpoint | Done — PR #51 merged/deployed | 256-bit minimum secret, constant-time comparison, trusted-IP rate limit and no caller-IP echo; CI and production deployment passed |
 | P1 | Scope generic WhatsApp verification to connector workspace | Done — PR #53 merged/deployed | Workspace credential lookup, constant-time comparison, 10/min handshake limit and bounded challenge; live invalid-key probe returns 404 |
@@ -47,14 +47,13 @@ Last reviewed: 2026-12-14. Status is based on the repository, GitHub Actions and
 - Supabase project: `ACTIVE_HEALTHY`, PostgreSQL 17.12, Sydney (`ap-southeast-2`).
 - Supabase security/performance/health advisor checks: no warning/critical findings. Informational lint still reports 21 RLS-enabled tables with no policies; `anon` and `authenticated` have no application-table grants. Runtime role still uses `BYPASSRLS`, so app-layer tenant scoping remains the isolation boundary.
 - Informational performance lint reports 38 unused-index candidates; do not drop these without query-plan evidence.
-- Railway has no `DATABASE_URL_LEAST_PRIVILEGE`, `RESEND_API_KEY`, `MAIL_FROM`, `REDIS_URL` or `SWEEP_SECRET` variable names at last inspection. Secret values were not read.
+- Railway has no `DATABASE_URL_LEAST_PRIVILEGE`, `REDIS_URL` or `SWEEP_SECRET` variable names at last inspection. Email delivery is intentionally disabled; no Resend credentials are required. Secret values were not read.
 - All 21 public application tables currently report zero rows in the latest inspected database snapshot; no production records were changed during the audit. The Singapore app and Sydney Supabase pooler resolved successfully in the latest DNS sample; one earlier transient `EAI_AGAIN` resolved and did not recur. The warm-pool release reduced Railway HTTP health duration from a 1,123 ms cold connection to 111–131 ms warm probes.
 
 ## Free-first provider research
 
 These are published free tiers checked on 2026-12-14. Free tiers can change and are not uptime guarantees.
 
-- **Email — Resend Free:** currently advertises 3,000 transactional emails/month, capped at 100/day, with up to 3 domains. A sending domain must be verified. LEads needs `RESEND_API_KEY` and a verified `MAIL_FROM` address. See [Resend pricing](https://resend.com/pricing).
 - **Shared rate-limit store — Upstash Redis Free:** currently advertises one free database, 250 MB, 500,000 commands/month and 10 GB monthly bandwidth. LEads uses the Redis REST endpoint with `REDIS_URL` and optional `REDIS_TOKEN`; the endpoint must support `EVAL`. See [Upstash Redis pricing](https://upstash.com/pricing/redis).
 - **Off-site backup target — Cloudflare R2 Standard:** currently includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. PR #38 adds the backup workflow; credentials, retention and a full restore drill remain owner tasks. R2 encrypts stored objects at rest with AES-256 and protects transfer with TLS. See [R2 pricing](https://developers.cloudflare.com/r2/pricing/) and [R2 data security](https://developers.cloudflare.com/r2/reference/data-security/).
 - **Database backup constraint — Supabase Free:** automatic backups and PITR are not included. Manual exports through Supabase CLI are available; do not claim automated recovery until an independent scheduled backup and restore are proven. See [Supabase Free backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups) and [backup docs](https://supabase.com/docs/guides/platform/backups).
@@ -64,7 +63,7 @@ These are published free tiers checked on 2026-12-14. Free tiers can change and 
 1. PRs #35, #36, #37, #38, #41, #43, #46, #48, #51, #53, #54, #55, #56 and #57 are merged and deployed. Latest code commit `d2c70f9` is live in Railway Singapore; health is HTTP 200 and PostgreSQL is connected. App runs one replica in Railway Singapore; database remains in Supabase Sydney. Live health is HTTP 200; favicon SVG is HTTP 200, legacy ICO redirects with 308, and the diagnostic probe returns 404. Anonymous access checks returned HTTP 401 on 20 sensitive GET API routes, including leads, API keys, audit, auth/MFA/sessions, blueprints, bots, calls, connectors, notifications, overview, payments, platform overview/payments, reports, settings, team, workflows, workspace and workspaces. Tenant-isolation CI now checks 74 SQL statements across 14 tenant-owned tables with zero source-level findings.
 2. PR #39, #41, #43, #46 and #48 are merged/deployed: CI and all production Docker stages run Node 24, full-history Gitleaks scanning passes (740 commits in the latest run), obsolete workflows are removed, mobile ZIP uploads go through a reviewed PR, and all email-dependent signup/reset UI is gated until email is ready. Old overlapping PRs #11, #31 and #32 are closed as superseded.
 3. The `leads_runtime_login` password hash is now present in Supabase; do not rotate it again casually. Add the restricted session-pooler URL as Railway `DATABASE_URL_LEAST_PRIVILEGE` using the password in the owner's password manager, then verify the app's database-role self-check and health endpoint. Keep the old URL for rollback until verified.
-4. Keep public signup gated until the owner configures and verifies a sending domain and tests real email delivery.
+4. Signup currently activates accounts without email. If email delivery is ever enabled, first approve its cost, configure a verified sender domain and test the full delivery flow.
 5. Make the GitHub repository private and enable main-branch protection with required CI checks.
 6. Create a private R2 bucket, add the required GitHub Actions secrets, set `BACKUP_ENABLED=true`, run one backup and verify the remote object.
 7. Restore a real backup into a separate Supabase database; record recovery time and re-run tenant-isolation checks.

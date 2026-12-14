@@ -1,4 +1,5 @@
 import { Pool } from 'pg'
+import { buildPostgresConnectionOptions } from './db-config'
 
 const url = process.env.DATABASE_URL
 
@@ -24,11 +25,13 @@ const g = globalThis as unknown as { __leadsPool?: Pool; __leadsSchema?: Promise
 export function pool(): Pool {
   if (!url) throw new Error('DATABASE_URL is not set. LEads has no in-memory mode: a lead product that forgets is not a lead product.')
   if (!g.__leadsPool) {
+    const connection = buildPostgresConnectionOptions(
+      url,
+      process.env.DATABASE_CA_CERT_BASE64,
+      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false',
+    )
     g.__leadsPool = new Pool({
-      connectionString: url,
-      // a Unix-socket URL (host=/path) never uses TLS, and Railway/Heroku-style local links are
-      // plain TCP. Only a remote host needs SSL.
-      ssl: /localhost|127\.0\.0\.1|host=\/|host=%2F/.test(url) ? undefined : { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' },
+      ...connection,
       // 20–30 tenants share this. Ten connections, and every one of them is on a leash: a runaway
       // query is cancelled by the server, not left holding a slot until someone notices.
       max: 10,

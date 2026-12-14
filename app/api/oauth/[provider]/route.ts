@@ -10,7 +10,7 @@ import { exchangeOAuthCode, type OAuthTokenResult } from '@/lib/oauth'
 
 export const dynamic = 'force-dynamic'
 
-const baseUrl = (req: Request) => (process.env.APP_URL ?? new URL(req.url).origin).replace(/\\/+$/, '')
+const baseUrl = (req: Request) => (process.env.APP_URL ?? new URL(req.url).origin).replace(/\/+$/, '')
 
 export async function GET(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params

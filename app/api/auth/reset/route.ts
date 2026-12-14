@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers'
 import { audit } from '@/lib/audit'
-import { cookieOptions, createSession, destroyAllSessions } from '@/lib/auth'
+import { cookieOptions, createSession } from '@/lib/auth'
 import { hashPassword, hashToken, newToken } from '@/lib/crypto'
-import { hasDb, one, q } from '@/lib/db'
+import { hasDb, one, q, tx } from '@/lib/db'
 import { clientIp, fail, guard, json, notConfigured, parseBody } from '@/lib/http'
 import { canSend, sendMail } from '@/lib/mailer'
 import { limit } from '@/lib/ratelimit'
@@ -65,17 +65,22 @@ export async function POST(req: Request) {
     return json(generic)
   }
 
-  const reset = await one<{ id: string; user_id: string }>(
-    `select id, user_id from password_resets where token_hash = $1 and used_at is null and expires_at > now()`,
-    [hashToken(parsed.data.token)],
-  )
-  if (!reset) return fail(400, 'bad_token', 'That link has expired or was already used. Ask for a new one.')
-
   const passwordHash = await hashPassword(parsed.data.password)
-  await q(`update users set password_hash = $1 where id = $2`, [passwordHash, reset.user_id])
-  await q(`update password_resets set used_at = now() where id = $1`, [reset.id])
-  // a password change kills every other session
-  await destroyAllSessions(reset.user_id)
+  // Consume the one-time token, update the password and revoke old sessions atomically.
+  // Concurrent requests cannot both win the same unused reset token.
+  const reset = await tx(async (client) => {
+    const consumed = (await client.query(
+      `update password_resets set used_at = now()
+        where token_hash = $1 and used_at is null and expires_at > now()
+        returning id, user_id`,
+      [hashToken(parsed.data.token)],
+    )).rows[0] as { id: string; user_id: string } | undefined
+    if (!consumed) return null
+    await client.query(`update users set password_hash = $1 where id = $2`, [passwordHash, consumed.user_id])
+    await client.query(`delete from sessions where user_id = $1`, [consumed.user_id])
+    return consumed
+  })
+  if (!reset) return fail(400, 'bad_token', 'That link has expired or was already used. Ask for a new one.')
 
   const user = await one<{ id: string; email: string }>(`select id, email from users where id = $1`, [reset.user_id])
   const session = await createSession(reset.user_id, { ip, userAgent: req.headers.get('user-agent') ?? '' })

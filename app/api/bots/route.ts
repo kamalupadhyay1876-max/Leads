@@ -73,8 +73,11 @@ export async function POST(req: Request) {
     const appId = await resolveCredential(session.workspaceId, 'META_APP_ID').catch(() => null)
     const appSecret = await resolveCredential(session.workspaceId, 'META_APP_SECRET').catch(() => null)
     const probe = appId && appSecret
-      ? await fetch(`https://graph.facebook.com/v21.0/${appId}?fields=id,name&access_token=${appId}|${appSecret}`)
-          .then((r) => r.ok).catch(() => false)
+      ? await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(appId)}?fields=id,name`, {
+          headers: { Accept: 'application/json', Authorization: `Bearer ${appId}|${appSecret}` },
+          signal: AbortSignal.timeout(8_000),
+          redirect: 'error',
+        }).then((r) => r.ok).catch(() => false)
       : false
     status = probe ? 'credentials_valid' : 'credentials_unverified'
     lastError = probe ? null : 'Could not verify these with Meta yet — check the app id and secret.'

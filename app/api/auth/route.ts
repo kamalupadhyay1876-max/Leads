@@ -71,7 +71,7 @@ async function postAuth(req: Request) {
       return { userId: user.id, workspaceId: workspace.id }
     })
 
-    const base = (process.env.APP_URL ?? new URL(req.url).origin).replace(/\\/+$/, '')
+    const base = (process.env.APP_URL ?? new URL(req.url).origin).replace(/\/+$/, '')
     const verifyUrl = `${base}/verify?token=${verifyToken}`
     const mail = verifyEmail(body.name, verifyUrl)
     const sent = await sendMail({ to: body.email, ...mail }).catch(() => ({ ok: false, via: 'none', error: 'send failed' }))

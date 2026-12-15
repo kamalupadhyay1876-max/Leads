@@ -46,17 +46,17 @@ export async function POST(req: Request) {
   try {
     await q(
       `insert into payments (workspace_id, plan, amount_paise, utr, note, submitted_by) values ($1,$2,$3,$4,$5,$6)`,
-      [session.workspaceId, plan.id, plan.pricePaise, utr, (body.note ?? '').slice(0, 200), session.userId],
+      [session.workspaceId, paymentPlan, amountPaise, utr, (body.note ?? '').slice(0, 200), session.userId],
     )
   } catch {
     // the global unique index still holds: a reference can only be used once, by anyone
     return fail(409, 'utr_used', 'That reference has already been submitted.')
   }
-  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'payment.submitted', target: utr, ip: clientIp(req), detail: { plan: plan.id } })
+  await audit({ workspaceId: session.workspaceId, actor: session.email, action: 'payment.submitted', target: utr, ip: clientIp(req), detail: { plan: paymentPlan, amountPaise } })
 
   const payPrefs = await one<{ prefs: Record<string, boolean> }>(`select prefs from workspaces where id = $1`, [session.workspaceId]).catch(() => null)
   if (payPrefs?.prefs?.notifyPayment !== false) {
-    await notify(session.workspaceId, { title: `Payment submitted: ${plan.name}`, body: `Reference ${utr} is waiting to be checked.`, href: '/billing', kind: 'money' }).catch(() => undefined)
+    await notify(session.workspaceId, { title: `Payment submitted: ${isTrialTest ? '₹1 UPI test' : plan!.name}`, body: `Reference ${utr} is waiting to be checked.`, href: '/billing', kind: 'money' }).catch(() => undefined)
   }
-  return json({ ok: true, note: 'Submitted. We check the reference and switch the plan on within a working day.' }, { status: 201 })
+  return json({ ok: true, note: isTrialTest ? '₹1 test payment submitted for verification. This does not upgrade your plan.' : 'Submitted. We check the reference and switch the plan on within a working day.' }, { status: 201 })
 }

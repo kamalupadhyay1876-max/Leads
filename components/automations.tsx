@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
 type Trigger = { kind: string; to?: string; days?: number }
@@ -42,30 +43,40 @@ export function Automations({ role }: { role: string }) {
   const [items, setItems] = useState<Workflow[]>([])
   const [runs, setRuns] = useState<{ id: string; status: string; log: unknown[]; error: string | null }[]>([])
   const [note, setNote] = useState('')
+  const [canAutomate, setCanAutomate] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState<{ name: string; trigger: Trigger; conditions: Condition[]; actions: Action[] }>({
     name: '', trigger: { kind: 'lead.created' }, conditions: [], actions: [{ kind: 'whatsapp.send', template: 'Namaste {{name}}, thanks for writing in. When is a good time to talk?' }],
   })
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/workflows', { cache: 'no-store' })
-    if (response.status === 401) { window.location.href = '/login'; return }
-    const body = await response.json().catch(() => null)
-    setItems(body?.items ?? [])
+    try {
+      const response = await fetch('/api/workflows', { cache: 'no-store' })
+      if (response.status === 401) { window.location.href = '/login'; return }
+      const body = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(body?.error?.message ?? 'Could not load automations.')
+      setItems(body?.items ?? [])
+      setCanAutomate(Boolean(body?.entitlement?.features?.automations))
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : 'Could not load automations.')
+    } finally { setLoading(false) }
   }, [])
 
   useEffect(() => { void load() }, [load])
 
   const save = async () => {
     setBusy(true); setNote('')
-    const response = await fetch('/api/workflows', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: draft.name, graph: { trigger: draft.trigger, conditions: draft.conditions, actions: draft.actions } }),
-    })
-    const body = await response.json().catch(() => null)
-    setBusy(false)
-    setNote(response.ok ? 'Saved. It runs on the next matching event.' : body?.error?.message ?? 'Could not save that.')
-    if (response.ok) { setDraft({ ...draft, name: '' }); void load() }
+    try {
+      const response = await fetch('/api/workflows', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: draft.name, graph: { trigger: draft.trigger, conditions: draft.conditions, actions: draft.actions } }),
+      })
+      const body = await response.json().catch(() => null)
+      setNote(response.ok ? 'Saved. It runs on the next matching event.' : body?.error?.message ?? 'Could not save that.')
+      if (response.ok) { setDraft({ ...draft, name: '' }); await load() }
+    } catch { setNote('Network error. The automation was not saved; try again.') }
+    finally { setBusy(false) }
   }
 
   const toggle = async (workflow: Workflow) => {
@@ -97,12 +108,13 @@ export function Automations({ role }: { role: string }) {
         A trigger, any conditions, then up to ten actions in order. Every run is logged line by line, so a workflow that quietly fails is visible.
       </p>
 
-      {note && <p className="mt-5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink2">{note}</p>}
+      {note && <p role="status" className="mt-5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink2">{note}</p>}
+      {!canAutomate && !loading && <div className="mt-5 rounded-xl border border-line bg-surface p-4"><p className="text-[13px] text-ink">Automations are locked on your current plan.</p><p className="mt-1 text-[12px] text-ink2">You can review this page, but creating, enabling and running automations requires an active paid plan.</p><Link href="/billing" className="mt-3 inline-block text-[12px] text-ink underline underline-offset-4">View plans and billing</Link></div>}
 
       <section className="mt-8 border-t border-line pt-6">
         <h2 className="text-[15px] font-medium text-ink">Your automations</h2>
         <div className="mt-3 divide-y divide-line border-t border-line">
-          {items.length === 0 && <p className="py-4 text-[13px] text-ink3">None yet. Build one below.</p>}
+          {loading ? <p className="py-4 text-[13px] text-ink3">Loading your automations…</p> : items.length === 0 && <p className="py-4 text-[13px] text-ink3">None yet. No automation is installed in this workspace.</p>}
           {items.map((workflow) => (
             <div key={workflow.id} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-12 sm:items-center">
               <div className="sm:col-span-6">
@@ -111,8 +123,8 @@ export function Automations({ role }: { role: string }) {
               </div>
               <p className="text-[12px] tabular text-ink3 sm:col-span-2">{workflow.runs} runs</p>
               <div className="flex gap-3 text-[12px] sm:col-span-4 sm:justify-self-end">
-                <button type="button" disabled={busy || role === 'member'} onClick={() => void dryRun(workflow)} className="text-ink underline decoration-line underline-offset-4">Test</button>
-                <button type="button" disabled={role === 'member'} onClick={() => void toggle(workflow)} className={workflow.enabled ? 'text-ink2' : 'text-[#1B4D3E]'}>
+                <button type="button" disabled={busy || role === 'member' || !canAutomate} onClick={() => void dryRun(workflow)} className="text-ink underline decoration-line underline-offset-4">Test</button>
+                <button type="button" disabled={role === 'member' || !canAutomate} onClick={() => void toggle(workflow)} className={workflow.enabled ? 'text-ink2' : 'text-[#1B4D3E]'}>
                   {workflow.enabled ? 'Pause' : 'Resume'}
                 </button>
               </div>
@@ -217,7 +229,7 @@ export function Automations({ role }: { role: string }) {
           )}
         </div>
 
-        <button type="button" disabled={busy || role === 'member' || draft.name.trim().length < 2} onClick={() => void save()}
+        <button type="button" disabled={busy || role === 'member' || !canAutomate || draft.name.trim().length < 2} onClick={() => void save()}
           className="mt-5 rounded-xl bg-ink px-5 py-2.5 text-[13px] text-canvas disabled:opacity-40">
           {busy ? 'Saving…' : 'Save automation'}
         </button>

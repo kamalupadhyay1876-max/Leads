@@ -60,6 +60,7 @@ export function Billing({ plan, vpa, payee, role }: { plan: string; vpa: string;
       </p>
 
       <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" onClick={() => setChosen('trial_test')} className={`rounded-xl border p-4 text-left transition-colors ${chosen === 'trial_test' ? 'border-ink bg-ink text-canvas' : 'border-line hover:border-ink/40'}`}><p className="text-[13px]">UPI test payment</p><p className="mt-1 text-[20px] tabular">₹1</p><p className={`mt-2 text-[12px] leading-relaxed ${chosen === 'trial_test' ? 'text-canvas/75' : 'text-ink2'}`}>Real ₹1 transfer. Tests UPI submission only; does not upgrade the plan.</p></button>
         {PLANS.map((item) => {
           const active = chosen === item.id
           const current = plan === item.id

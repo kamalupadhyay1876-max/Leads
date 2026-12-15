@@ -89,7 +89,7 @@ export function SetupWizard({ role }: { role: string }) {
     'This is what makes the bot answer. The app subscribes the webhook for you, so you will not be pasting URLs into Meta by hand.',
     'Optional. When a deal is won, a payment link goes out with the amount already filled in — no screenshot of a QR.',
     'Optional. Three providers, and the app uses whichever one you have credentials for.',
-    'Nothing is charged and nothing is permanent. Press the button and it is live.']
+    'Review your choices. Activation depends on your workspace plan and the credentials your channels require.']
 
   const extraFields = channels.flatMap((c) => c === 'telegram' ? [EXTRA_FIELDS.telegram, EXTRA_FIELDS.telegramChat] : EXTRA_FIELDS[c] ? [EXTRA_FIELDS[c]] : [])
   const extraKeys = extraFields.map((item) => item.key)
@@ -255,7 +255,7 @@ export function SetupWizard({ role }: { role: string }) {
             </div>
             <div className="py-3">
               <p className="text-[12px] text-ink">Credentials filled</p>
-              <p className="mt-0.5 text-[12px] text-ink2">{filled ? `${filled} saved, encrypted` : 'none — automations will wait for them'}</p>
+              <p className="mt-0.5 text-[12px] text-ink2">{filled ? `${filled} entered — saved only after setup is accepted` : 'none — add credentials later in Settings'}</p>
             </div>
           </div>
           <p className="mt-4 max-w-[46rem] text-[13px] leading-relaxed text-ink2">

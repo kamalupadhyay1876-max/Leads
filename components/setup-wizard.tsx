@@ -66,6 +66,7 @@ const STEP_FIELDS: Record<number, Field[]> = {
 const EXTRA_FIELDS: Record<string, Field> = {
   slack: { key: 'SLACK_WEBHOOK_URL', label: 'Slack webhook URL', secret: true },
   telegram: { key: 'TELEGRAM_BOT_TOKEN', label: 'Telegram bot token', secret: true },
+  telegramChat: { key: 'TELEGRAM_CHAT_ID', label: 'Telegram chat ID', help: 'Use the chat ID from your Telegram bot conversation.' },
 }
 
 export function SetupWizard({ role }: { role: string }) {
@@ -76,6 +77,7 @@ export function SetupWizard({ role }: { role: string }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const [botChannel, setBotChannel] = useState<'whatsapp' | 'instagram'>('whatsapp')
   const [busy, setBusy] = useState(false)
+  const [setupError, setSetupError] = useState('')
   const [result, setResult] = useState<{ credentialsSaved?: string[]; automationsInstalled?: string[]; bot?: { status: string }; next?: string } | null>(null)
 
   const titles = ['', 'What kind of business?', 'How do leads reach you today?', 'Where should alerts go?',
@@ -89,20 +91,31 @@ export function SetupWizard({ role }: { role: string }) {
     'Optional. Three providers, and the app uses whichever one you have credentials for.',
     'Nothing is charged and nothing is permanent. Press the button and it is live.']
 
-  const extraKeys = channels.filter((c) => EXTRA_FIELDS[c]).map((c) => EXTRA_FIELDS[c].key)
+  const extraFields = channels.flatMap((c) => c === 'telegram' ? [EXTRA_FIELDS.telegram, EXTRA_FIELDS.telegramChat] : EXTRA_FIELDS[c] ? [EXTRA_FIELDS[c]] : [])
+  const extraKeys = extraFields.map((item) => item.key)
   const stepKeys = step === 3 ? extraKeys : (STEP_FIELDS[step] ?? []).map((field) => field.key)
   const filled = Object.entries(values).filter(([, value]) => value?.trim()).length
 
   const finish = async () => {
     setBusy(true)
-    const response = await fetch('/api/setup', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ packId, credentials: values, channels, botChannel }),
-    })
-    const body = await response.json().catch(() => null)
-    setBusy(false)
-    setResult(body)
-    setStep(8)
+    setSetupError('')
+    try {
+      const response = await fetch('/api/setup', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ packId, credentials: values, channels, botChannel }),
+      })
+      const body = await response.json().catch(() => null)
+      if (!response.ok) {
+        setSetupError(body?.error?.message ?? 'Setup could not be completed. Please try again.')
+        return
+      }
+      setResult(body)
+      setStep(8)
+    } catch {
+      setSetupError('Network error. Your setup was not confirmed; check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   const field = (item: Field) => (
@@ -201,7 +214,7 @@ export function SetupWizard({ role }: { role: string }) {
           </div>
           {extraKeys.length > 0 && (
             <div className="mt-5 space-y-3 border-t border-line pt-5">
-              {channels.filter((c) => EXTRA_FIELDS[c]).map((c) => field(EXTRA_FIELDS[c]))}
+              {extraFields.map((item) => field(item))}
             </div>
           )}
           {next(4)}
@@ -226,6 +239,7 @@ export function SetupWizard({ role }: { role: string }) {
 
       {step === 7 && (
         <>
+          {setupError && <div role="alert" className="mt-5 rounded-xl border border-danger/30 bg-surface px-4 py-3 text-[13px] text-danger">{setupError} <Link href="/billing" className="underline underline-offset-4">View plans</Link></div>}
           <div className="mt-6 divide-y divide-line border-t border-line">
             <div className="py-3">
               <p className="text-[12px] text-ink">Business type</p>
@@ -262,7 +276,7 @@ export function SetupWizard({ role }: { role: string }) {
             </div>
             <div className="py-3">
               <p className="text-[12px] text-ink">Automations installed</p>
-              <p className="mt-0.5 text-[12px] text-ink2">{result.automationsInstalled?.length ? result.automationsInstalled.join(' · ') : 'already installed'}</p>
+              <p className="mt-0.5 text-[12px] text-ink2">{result.automationsInstalled?.length ? result.automationsInstalled.join(' · ') : 'No new automations were installed (they may already exist).'}</p>
             </div>
             <div className="py-3">
               <p className="text-[12px] text-ink">Bot</p>

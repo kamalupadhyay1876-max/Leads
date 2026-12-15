@@ -51,6 +51,9 @@ export async function POST(req: Request) {
   const blueprint = blueprintFor(body.blueprintId ?? '')
   if (!blueprint) return fail(422, 'unknown_blueprint', 'No such blueprint.')
 
+  const currentCount = await q<{ count: string }>(`select count(*)::text as count from workflows where workspace_id = $1`, [session.workspaceId])
+  if (entitlement.status === 'trial' && Number(currentCount[0]?.count ?? 0) >= 1) return fail(409, 'plan_limit', 'Trial includes 1 automation. Upgrade for more.')
+
   const existing = await q(`select id from workflows where workspace_id = $1 and name = $2`, [session.workspaceId, blueprint.name])
   if (existing.length > 0) return fail(409, 'already_installed', 'That one is already in your automations.')
 

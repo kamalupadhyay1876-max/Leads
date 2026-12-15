@@ -25,6 +25,7 @@ const groups = [
     { href: '/app/team', label: 'Team', hint: 'People and access' },
     { href: '/library', label: 'Library', hint: 'Templates and resources' },
     { href: '/app/settings', label: 'Settings', hint: 'Workspace preferences' },
+    { href: '/billing', label: 'Billing', hint: 'Plans and payments' },
   ]},
 ]
 const flat = groups.flatMap(group => group.items)

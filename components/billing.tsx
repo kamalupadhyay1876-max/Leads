@@ -7,7 +7,7 @@ type Payment = { id: string; plan: string; amount_paise: number; utr: string; st
 
 /** A real UPI intent, rendered as an SVG QR on the server so no third-party script is involved. */
 export function Billing({ plan, vpa, payee, role }: { plan: string; vpa: string; payee: string; role: string }) {
-  const [chosen, setChosen] = useState<PlanId>('starter')
+  const [chosen, setChosen] = useState<PlanId | 'trial_test'>('trial_test')
   const [qr, setQr] = useState('')
   const [utr, setUtr] = useState('')
   const [note, setNote] = useState('')
@@ -15,8 +15,8 @@ export function Billing({ plan, vpa, payee, role }: { plan: string; vpa: string;
   const [message, setMessage] = useState('')
   const [history, setHistory] = useState<Payment[]>([])
 
-  const amount = PLANS.find((item) => item.id === chosen)?.pricePaise ?? 0
-  const upi = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payee)}&am=${(amount / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`LEads ${chosen}`)}`
+  const amount = chosen === 'trial_test' ? 100 : (PLANS.find((item) => item.id === chosen)?.pricePaise ?? 0)
+  const upi = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payee)}&am=${(amount / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`LEads ${chosen === 'trial_test' ? '₹1 test payment' : chosen}`)}`
 
   const load = useCallback(async () => {
     const response = await fetch('/api/payments', { cache: 'no-store' })
@@ -60,6 +60,7 @@ export function Billing({ plan, vpa, payee, role }: { plan: string; vpa: string;
       </p>
 
       <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" onClick={() => setChosen('trial_test')} className={`rounded-xl border p-4 text-left transition-colors ${chosen === 'trial_test' ? 'border-ink bg-ink text-canvas' : 'border-line hover:border-ink/40'}`}><p className="text-[13px]">UPI test payment</p><p className="mt-1 text-[20px] tabular">₹1</p><p className={`mt-2 text-[12px] leading-relaxed ${chosen === 'trial_test' ? 'text-canvas/75' : 'text-ink2'}`}>Real ₹1 transfer. Tests UPI submission only; does not upgrade the plan.</p></button>
         {PLANS.map((item) => {
           const active = chosen === item.id
           const current = plan === item.id
@@ -88,7 +89,7 @@ export function Billing({ plan, vpa, payee, role }: { plan: string; vpa: string;
         <div className="lg:col-span-8">
           <p className="text-[12px] uppercase tracking-[0.08em] text-ink3">Already paid?</p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink2">
-            Paste the twelve-digit UPI reference from your payment app. We match it against the bank statement before switching the plan on.
+            Paste the 12-digit UPI reference. A ₹1 test payment only checks the payment submission flow; it does not activate a paid plan. Paid plan requests are reviewed separately.
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <input value={utr} onChange={(event) => setUtr(event.target.value.replace(/\D/g, '').slice(0, 12))} inputMode="numeric"

@@ -17,14 +17,20 @@ export function BotsPanel() {
   const [chosen, setChosen] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/bots', { cache: 'no-store' })
-    if (response.status === 401) { window.location.href = '/login'; return }
-    const body = await response.json().catch(() => null)
-    setTemplates(body?.templates ?? [])
-    setBots(body?.bots ?? [])
-    setAllowance(body?.allowance ?? 0)
+    try {
+      const response = await fetch('/api/bots', { cache: 'no-store' })
+      if (response.status === 401) { window.location.href = '/login'; return }
+      const body = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(body?.error?.message ?? 'Could not load bot templates.')
+      setTemplates(body?.templates ?? [])
+      setBots(body?.bots ?? [])
+      setAllowance(body?.allowance ?? 0)
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : 'Could not load bot templates.')
+    } finally { setLoading(false) }
   }, [])
 
   useEffect(() => { void load() }, [load])
@@ -59,6 +65,8 @@ export function BotsPanel() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {loading && <p className="col-span-full py-5 text-[13px] text-ink3">Loading bot templates…</p>}
+        {!loading && visible.length === 0 && <p className="col-span-full py-5 text-[13px] text-ink3">No templates are available for this channel right now. Refresh the page or contact support.</p>}
         {visible.map((template) => (
           <button key={template.id} type="button" onClick={() => setChosen(template.id)}
             className={`rounded-xl border p-4 text-left transition-colors ${chosen === template.id ? 'border-ink' : 'border-line hover:border-ink/40'}`}>
@@ -75,7 +83,7 @@ export function BotsPanel() {
           className="rounded-xl bg-ink px-5 py-2.5 text-[13px] text-canvas disabled:opacity-40">
           {busy ? 'Setting up…' : 'Set up this bot'}
         </button>
-        {allowance === 0 && <span className="text-[12px] text-ink3">The trial does not include a bot.</span>}
+        {allowance === 0 && <span className="text-[12px] text-ink3">Templates can be reviewed during trial; bot activation requires a paid plan. <a href="/billing" className="underline underline-offset-4">View plans</a>.</span>}
       </div>
       {note && <p className="mt-4 rounded-lg border border-line bg-surface px-3 py-2 text-[12px] text-ink2">{note}</p>}
 

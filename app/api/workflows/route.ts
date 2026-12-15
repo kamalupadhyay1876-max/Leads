@@ -44,6 +44,10 @@ export async function POST(req: Request) {
   const valid = validateGraph(body.graph)
   if (!valid.ok) return fail(422, 'bad_graph', valid.error ?? 'That workflow is not valid.')
 
+  const currentCount = await q<{ count: string }>(`select count(*)::text as count from workflows where workspace_id = $1`, [session.workspaceId])
+  const workflowLimit = entitlement.status === 'trial' ? 1 : Number.POSITIVE_INFINITY
+  if (Number(currentCount[0]?.count ?? 0) >= workflowLimit) return fail(409, 'plan_limit', 'Trial includes 1 automation. Upgrade for more.')
+
   const created = await q<{ id: string }>(
     `insert into workflows (workspace_id, name, graph, enabled, created_by) values ($1,$2,$3,$4,$5) returning id`,
     [session.workspaceId, name.slice(0, 80), JSON.stringify(body.graph), body.enabled !== false, session.userId],

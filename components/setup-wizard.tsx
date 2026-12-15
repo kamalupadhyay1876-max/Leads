@@ -232,7 +232,7 @@ export function SetupWizard({ role }: { role: string }) {
               ))}
             </div>
           )}
-          <div className="mt-5 space-y-4">{stepKeys.map((key) => field((STEP_FIELDS[step] ?? []).find((f) => f.key === key)!))}</div>
+          <div className="mt-5 space-y-4">{stepKeys.map((key) => { const item = (STEP_FIELDS[step] ?? []).find((f) => f.key === key)!; return field(step === 4 && botChannel === 'instagram' ? (item.key === 'META_ACCESS_TOKEN' ? { ...item, label: 'Instagram / Meta access token', help: 'Use a Meta access token with the Instagram messaging permissions required by your app.' } : item.key === 'WHATSAPP_PHONE_NUMBER_ID' ? { ...item, label: 'WhatsApp phone number ID (WhatsApp only)', help: 'Not needed for Instagram. Leave blank when setting up Instagram.' } : item) : item) })}</div>
           {next(step + 1)}
         </>
       )}

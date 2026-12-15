@@ -19,7 +19,8 @@ export async function GET() {
        from workflows w where w.workspace_id = $1 order by w.updated_at desc`,
     [session.workspaceId],
   )
-  return json({ items })
+  const entitlement = await getEntitlement(session.workspaceId)
+  return json({ items, entitlement: { status: entitlement.status, features: entitlement.features, headline: entitlement.headline } })
 }
 
 export async function POST(req: Request) {

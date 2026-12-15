@@ -42,8 +42,9 @@ export async function POST(req: Request) {
     `update payments set status = $1, reviewed_by = $2, reviewed_at = now() where id = $3`,
     [approve ? 'approved' : 'rejected', session!.userId, body.paymentId],
   )
-  if (approve) {
-    // 30 days from today, or from the end of the current period if they renewed early
+
+  // A ₹1 test entry is only a payment-pipeline check, never a subscription purchase.
+  if (approve && payment.plan !== 'trial_test') {
     await q(
       `update workspaces set plan = $1,
               paid_until = greatest(coalesce(paid_until, now()), now()) + interval '30 days',
@@ -54,5 +55,5 @@ export async function POST(req: Request) {
   }
 
   await audit({ workspaceId: payment.workspace_id, actor: session!.email, action: approve ? 'payment.approved' : 'payment.rejected', target: body.paymentId, ip: clientIp(req) })
-  return json({ ok: true, approved: approve })
+  return json({ ok: true, approved: approve, planActivated: approve && payment.plan !== 'trial_test' })
 }

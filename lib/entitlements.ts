@@ -57,9 +57,9 @@ export async function getEntitlement(workspaceId: string): Promise<Entitlement> 
     const daysLeft = Math.ceil((trial - now) / 86_400_000)
     return {
       status: 'trial', plan, paidUntil: row.paid_until, trialEndsAt: row.trial_ends_at, daysLeft,
-      headline: `Trial: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left. Bots and automations switch on once a payment is approved.`,
+      headline: `Trial: ${daysLeft} day${daysLeft === 1 ? '' : 's'} left. Testing access: up to 2 bots and 1 automation.`,
       // a trial can add leads and look around; it cannot run anything that costs money or messages a customer
-      features: { bots: false, automations: false, integrations: false, calling: false, ai: false },
+      features: { bots: true, automations: true, integrations: false, calling: false, ai: true },
     }
   }
 
